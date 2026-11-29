@@ -1,6 +1,6 @@
-/* Занятие по 3–4 урокам: диалог, слова, перевод, ключи, аудирование, квиз.
+/* Учебное занятие: диалог, слова, перевод, ключи, аудирование, квиз.
    Прогресс этапа означает проверенные задания, а не открытие экрана. */
-const CLASSROOM_STAGES=[['dialogue','Диалог'],['vocab','Повторяем слова'],['translation','Переводим предложения'],['decomp','Разбираем иероглифы'],['listening','Слушаем и переводим'],['story','История с выбором'],['quiz','Квиз по иероглифам']];
+const CLASSROOM_STAGES=[['dialogue','Диалог'],['vocab','Слова уроков'],['translation','Переводим предложения'],['decomp','Разбираем иероглифы'],['listening','Слушаем и переводим'],['story','История с выбором'],['quiz','Квиз по иероглифам']];
 function classroomState(){
   const m=State.meta.classroom||(State.meta.classroom={v:1,blockSize:3,progress:{},sessions:{},materials:{},session:null});
   ['progress','sessions','materials'].forEach(k=>{if(!m[k]||typeof m[k]!=='object') m[k]={};});
@@ -10,7 +10,7 @@ function classroomState(){
 function classroomConfig(c){
   c=c||{}; let lessons=c.lessons;
   if(!Array.isArray(lessons)){ const match=String(c.blockId||'').match(/^CL(\d+)-(\d+)$/); lessons=match?Array.from({length:Math.max(0,+match[2]-+match[1]+1)},(_,i)=>+match[1]+i):[groupL()]; }
-  lessons=uniq(lessons.map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=NL)).sort((a,b)=>a-b).slice(0,4);
+  lessons=uniq(lessons.map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=NL)).sort((a,b)=>a-b).slice(0,5);
   if(!lessons.length) lessons=[1];
   return {lessons,stage:CLASSROOM_STAGES.some(x=>x[0]===c.stage)?c.stage:'dialogue',blockId:c.blockId||'CL'+lessons[0]+'-'+lessons[lessons.length-1],title:c.title||'Уроки '+lessons.join(', ')};
 }
@@ -136,7 +136,7 @@ function classroomRun(v,ss){
   else if(x.kind==='translation')q.innerHTML=`<div class="${x.dir==='zh'?'qbig':'han'}" style="font-size:25px">${esc(x.dir==='zh'?x.ru:x.zh)}</div><p class="note">${x.dir==='zh'?'Переведи на китайский язык':'Переведи на русский язык'} до открытия ответа.</p>`;
   else{q.innerHTML='<div class="qbig">Послушай и переведи фразу</div>';const audio=el('button','btn mini',SPK(20)+' Слушать фразу');audio.onclick=()=>classroomListen(x);q.appendChild(audio);}
   if(!ss.revealed){
-    if(x.kind==='vocab'){const cards=el('button','linkbtn','Закрепить в карточках');cards.onclick=()=>{const m=recallState();m.lessons=uniq(m.lessons.concat(WORD_L[x.k]||1));save('meta');recallStart('today',[x.k]);};v.appendChild(cards);}
+    if(x.kind==='vocab'){const cards=el('button','linkbtn','Закрепить в карточках');cards.onclick=()=>openFreeDeck([{lesson:x.L||WORD_L[x.k],key:x.k}],false);v.appendChild(cards);}
     else if(x.kind==='vocab'&&typeof dictationInk==='function'){const ink=el('div');dictationInk(ink,x);v.appendChild(ink);}
     const show=el('button','btn','Сверить ответ');show.style.marginTop='12px';show.dataset.key='space';show.onclick=classroomReveal;v.appendChild(show);
     const no=el('button','linkbtn','Не помню — посмотреть');no.onclick=()=>{x.gaveUp=true;if(x.kind==='listening'&&!x.listened)classroomListen(x);classroomReveal();};v.appendChild(no);return;

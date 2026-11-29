@@ -217,39 +217,41 @@ function grammarTimeReference(){
   return details;
 }
 function viewGrammar(s){
-  const m=grammarState(), ss=m.session, v=el('div','view'); s.appendChild(v);
+  const m=grammarState(), ss=m.session, v=el('div','view'),block=State.route.block; s.appendChild(v);
   if(State.route.run&&ss) return grammarSessionView(v,ss);
   if(State.route.topic){
     const topic=grammarTopic(State.route.topic);
-    const back=el('button','back','‹ Все темы'); back.onclick=()=>go('grammar',{home:true}); v.appendChild(back);
+    const back=el('button','back','‹ Все темы'); back.onclick=()=>go('grammar',{home:true,block}); v.appendChild(back);
     if(!topic){ v.appendChild(el('p','empty','Эта тема пока недоступна')); return; }
     v.appendChild(grammarRuleCard(topic));
-    const start=el('button','btn','Проверить правило'); start.style.marginTop='14px'; start.onclick=()=>startGrammar([topic.id],{restart:true,readFirst:false}); v.appendChild(start); return;
+    const start=el('button','btn','Проверить правило'); start.style.marginTop='14px'; start.onclick=()=>startGrammar([topic.id],{restart:true,readFirst:false,back:block?'path':undefined}); v.appendChild(start); return;
   }
   const back=el('button','back','‹ На путь'); back.onclick=()=>go('path'); v.appendChild(back);
-  v.appendChild(el('h1','','Грамматика'));
-  v.appendChild(el('p','note','Короткое объяснение, затем применение без образца. Можно идти вместе с курсом или отдельно разобрать трудную тему.'));
-  const stats=grammarStats(); v.appendChild(el('p','note',`Проверено: ${stats.checked}/${stats.total} тем · самостоятельно пройдено: ${stats.completed} · к сроку: ${stats.due}`));
-  if(ss&&!ss.finished){ const resume=el('button','btn blue',IC('play',18)+' Продолжить грамматику'); resume.onclick=()=>go('grammar',{run:true}); v.appendChild(resume); }
-  const actions=el('div','actionrow');
-  const mix=el('button','btn','Короткий круг'); mix.disabled=!grammarSuggestedIds().length; mix.onclick=()=>startGrammar(); actions.appendChild(mix);
-  const due=el('button','btn ghost','Повторить к сроку · '+stats.due); due.disabled=!stats.due; due.onclick=()=>startGrammar(grammarDueIds().slice(0,3),{review:true,title:'Грамматика · повторение'}); actions.appendChild(due); v.appendChild(actions);
+  v.appendChild(el('h1','',block?.length?`Грамматика · уроки ${block[0]}–${block.at(-1)}`:'Грамматика'));
+  if(!block?.length){
+    v.appendChild(el('p','note','Короткое объяснение, затем применение без образца. Можно идти вместе с курсом или отдельно разобрать трудную тему.'));
+    const stats=grammarStats(); v.appendChild(el('p','note',`Проверено: ${stats.checked}/${stats.total} тем · самостоятельно пройдено: ${stats.completed} · к сроку: ${stats.due}`));
+    if(ss&&!ss.finished){ const resume=el('button','btn blue',IC('play',18)+' Продолжить грамматику'); resume.onclick=()=>go('grammar',{run:true}); v.appendChild(resume); }
+    const actions=el('div','actionrow');
+    const mix=el('button','btn','Короткий круг'); mix.disabled=!grammarSuggestedIds().length; mix.onclick=()=>startGrammar(); actions.appendChild(mix);
+    const due=el('button','btn ghost','Повторить к сроку · '+stats.due); due.disabled=!stats.due; due.onclick=()=>startGrammar(grammarDueIds().slice(0,3),{review:true,title:'Грамматика · повторение'}); actions.appendChild(due); v.appendChild(actions);
+  }
   v.appendChild(grammarTimeReference());
   const filter=el('div','actionrow');
   const search=el('input','search'); search.type='search'; search.placeholder='Найти правило: 也, 的, время…'; search.setAttribute('aria-label','Найти тему грамматики'); search.value=State.route.query||''; filter.appendChild(search);
-  const lesson=el('select'); lesson.setAttribute('aria-label','Урок грамматики'); lesson.innerHTML='<option value="0">Все уроки</option>'+Array.from({length:NL},(_,i)=>`<option value="${i+1}">Урок ${i+1}</option>`).join(''); lesson.value=String(State.route.lesson||0); filter.appendChild(lesson); v.appendChild(filter);
+  const lesson=el('select'); lesson.setAttribute('aria-label','Урок грамматики'); lesson.innerHTML='<option value="0">Все уроки</option>'+(block||Array.from({length:NL},(_,i)=>i+1)).map(n=>`<option value="${n}">Урок ${n}</option>`).join(''); lesson.value=String(State.route.lesson||0); filter.appendChild(lesson); v.appendChild(filter);
   const scopes=el('div','chips');
-  [['all','Все темы'],['class','С занятий'],['due','К повторению']].forEach(([scope,title])=>{ const b=el('button','chip'+((State.route.scope||'all')===scope?' on':''),title); b.onclick=()=>go('grammar',{home:true,scope,query:search.value,lesson:+lesson.value}); scopes.appendChild(b); }); v.appendChild(scopes);
+  [['all','Все темы'],['class','С занятий'],['due','К повторению']].forEach(([scope,title])=>{ const b=el('button','chip'+((State.route.scope||'all')===scope?' on':''),title); b.onclick=()=>go('grammar',{home:true,block,scope,query:search.value,lesson:+lesson.value}); scopes.appendChild(b); }); v.appendChild(scopes);
   const list=el('div','rowlist'); list.style.marginTop='12px'; v.appendChild(list);
   const draw=()=>{
     list.replaceChildren(); const query=search.value.trim().toLowerCase(), L=+lesson.value, scope=State.route.scope||'all', dueSet=new Set(grammarDueIds());
     State.route.query=search.value; State.route.lesson=L;
-    const topics=grammarTopics().filter(t=>(!L||+t.lesson===L)&&(scope!=='class'||t.classNote||t.origin==='notes')&&(scope!=='due'||dueSet.has(t.id)))
+    const topics=grammarTopics().filter(t=>(!block?.length||block.includes(+t.lesson))&&(!L||+t.lesson===L)&&(scope!=='class'||t.classNote||t.origin==='notes')&&(scope!=='due'||dueSet.has(t.id)))
       .filter(t=>!query||[t.title,t.rule,t.pattern,t.caution,...(t.examples||[]).map(e=>e.zh+' '+e.ru)].join(' ').toLowerCase().includes(query));
     topics.forEach(topic=>{
       const r=grammarRecord(topic.id), status=dueSet.has(topic.id)?'Пора повторить':r?.completedAt?'Проверено самостоятельно':r?.card?.state?'Закрепляем':r?.seenAt?'Правило прочитано':'Новая тема';
       const b=el('button','row',`<span class="ri">${IC('book',26)}</span><div class="tt"><b>${esc(topic.title)}</b><small>Урок ${topic.lesson||'—'} · ${status}</small></div>${IC('chev',16)}`);
-      b.onclick=()=>go('grammar',{topic:topic.id}); list.appendChild(b);
+      b.onclick=()=>go('grammar',{topic:topic.id,block}); list.appendChild(b);
     });
     if(!topics.length) list.appendChild(el('p','empty','Тем по этому фильтру нет. Попробуй другой запрос.'));
     Resume.later();

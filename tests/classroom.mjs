@@ -6,7 +6,7 @@ const start=(stage,lessons=[18,19,20])=>ev(`startClassroom({lessons:${JSON.strin
 const answer=g=>ev(`classroomState().session.revealed=true; classroomAnswer(${g})`);
 const complete=()=>ev("{let guard=0;while(!classroomState().session.finished&&guard++<80){classroomState().session.revealed=true;classroomAnswer(true);}} ");
 await T('stage-config-and-full-selected-lesson-word-pool',()=>{
- reset();ok(ev("classroomConfig({lessons:[1,2,3,4,5,0,31]}).lessons.join(',')")==='1,2,3,4','lesson config bounds');
+ reset();ok(ev("classroomConfig({lessons:[1,2,3,4,5,6,0,31]}).lessons.join(',')")==='1,2,3,4,5','lesson config bounds');
  const expected=ev("uniq([18,19].flatMap(L=>lessonWords(L).concat(lessonExtras(L).flatMap(x=>x.words))).map(w=>w.key)).length");
  ok(ev("classroomWords(classroomConfig({lessons:[18,19]})).length")===expected,'repeated earlier vocabulary omitted');
  for(const stage of ['dialogue','vocab','translation','decomp','listening','quiz'])ok(ev(`classroomPool({lessons:[18,19,20],stage:'${stage}'}).length`)>0,'empty stage '+stage);

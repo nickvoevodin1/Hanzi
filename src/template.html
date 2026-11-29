@@ -656,13 +656,43 @@ body.notebook-focus #app{max-width:none;padding-bottom:0}body.notebook-focus #sc
 
 /* Карточки и письмо по памяти */
 body.recall-writing .top,body.recall-writing .nav{display:none}body.recall-writing #app{padding-bottom:0}body.recall-writing #screen .view{animation:none}body.recall-writing .recall-card{margin-top:6px;padding:14px;gap:9px}
-.recall-lesson-picker>.chips:first-of-type{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.recall-lesson-picker label.chip{font-size:12px;padding:8px 5px;white-space:nowrap;justify-content:flex-start;min-width:0}
+.app-menu,.recall-lesson-picker,.course-level-tests{min-width:0;border:2px solid var(--line);border-radius:16px;background:var(--bg);color:var(--title)}
+.app-menu{position:relative;max-width:100%;flex:0 1 auto}
+.menu-trigger{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 14px;min-height:48px;padding:9px 14px;font-size:14px;font-weight:900;cursor:pointer;list-style:none}
+.menu-trigger::-webkit-details-marker{display:none}
+.menu-trigger::after{content:"";grid-column:2;grid-row:1 / span 2;width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+[open]>.menu-trigger::after{transform:translateY(2px) rotate(225deg)}
+.menu-trigger small{grid-column:1;color:var(--text2);line-height:1.35;font-size:13px;font-weight:700;overflow-wrap:anywhere}
+.menu-trigger[aria-disabled="true"]{opacity:.55;cursor:default}
+.menu-trigger:focus-visible,.deck-lesson:focus-within,.deck-switch:focus-within,.app-menu-option:focus-visible{outline:2px solid var(--primary-text);outline-offset:2px}
+.app-menu-options{position:absolute;top:calc(100% + 6px);inset-inline-end:-2px;min-width:100%;width:max-content;max-width:min(290px,80vw);max-height:270px;overflow:auto;overscroll-behavior:contain;z-index:12;padding:6px;background:var(--bg);border:2px solid var(--line);border-radius:15px;box-shadow:0 8px 24px #38281329}
+.app-menu-option{display:block;min-height:44px;width:100%;text-align:left;padding:8px 12px;border-radius:9px;font-size:14px;font-weight:800}
+.app-menu-option:hover,.app-menu-option[aria-pressed="true"]{background:var(--primary-soft);color:var(--primary-text)}
+.app-menu-option:disabled{opacity:.5}
+.deck-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:16px 0;background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:5px}
+.deck-tab{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;border-radius:12px;padding:7px;font-size:13px;font-weight:900;line-height:1.2}
+.deck-tab.on{color:var(--primary-text);background:var(--bg);box-shadow:0 2px 5px #3828131f}
+.study-cards-view>.app-menu{margin-top:12px}.study-cards-view>.app-menu .app-menu-options{width:calc(100% + 4px);max-width:none}
+.deck-lessons{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;border-top:1px solid var(--line);padding:10px}
+.deck-lesson,.deck-switch{position:relative;cursor:pointer}
+.deck-lesson{display:grid;min-height:44px;border-radius:10px;text-align:center}
+.deck-lesson input,.deck-switch input{position:absolute;width:1px;height:1px;opacity:0}
+.deck-lesson span{display:grid;place-items:center;background:var(--bg2);border:1px solid var(--line);border-radius:10px;color:var(--title);font-weight:900}
+.deck-lesson input:checked+span{background:var(--primary-soft);border-color:var(--primary-line);color:var(--primary-text)}
+.deck-switch{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0;padding:10px 12px;min-height:48px;border-radius:12px;color:var(--title);font-weight:800}
+.deck-switch i{position:relative;width:40px;height:24px;border-radius:16px;background:var(--line);flex:none;pointer-events:none}
+.deck-switch i::before{content:"";position:absolute;inset:3px auto 3px 3px;width:18px;border-radius:50%;background:#fff}
+.deck-switch input:checked+i{background:var(--primary-lip)}.deck-switch input:checked+i::before{transform:translateX(16px)}
+.deck-count{margin:8px 0 12px}.recall-card .study-grades{grid-template-columns:repeat(2,minmax(0,1fr))}.recall-card .study-grades .btn{font-size:clamp(11px,3.3vw,14px);padding-inline:5px}
+.course-level-menu{display:grid;gap:7px;margin:14px 0 22px;padding:10px;background:var(--bg2);border:1px solid var(--line);border-radius:16px}
+.course-level-menu>.row{min-height:48px;background:var(--bg)}.course-level-tests{padding-bottom:0}.course-level-tests>.boss{margin:6px}
+
 
 .study-week small{display:block;font-size:10px;line-height:1.4;overflow-wrap:anywhere;margin-top:4px}
 .recall-card{margin-top:18px;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;min-width:0}
 .recall-card .btn{width:100%}.recall-glyph{font-size:58px;line-height:1.45;overflow-wrap:anywhere}.recall-answer{font-size:27px;overflow-wrap:anywhere}.recall-prompt{font-size:24px;overflow-wrap:anywhere}
 .recall-card .note{margin:0}.recall-writer{width:100%;display:flex;flex-direction:column;align-items:center;gap:8px}.recall-pad{max-width:100%;touch-action:none;background:linear-gradient(90deg,transparent calc(50% - .5px),#eee 50%,transparent calc(50% + .5px)),linear-gradient(transparent calc(50% - .5px),#eee 50%,transparent calc(50% + .5px));border:2px solid var(--line);border-radius:16px}
-.recall-stroke-note{font-size:13px;min-height:36px}.recall-lesson-picker,.recall-method{padding:16px;margin:16px 0}.recall-lesson-picker summary,.recall-method summary,.recall-preview summary{font-weight:900;cursor:pointer}.recall-lesson-picker .chips{margin-top:14px}.recall-method .note{margin-top:12px}.recall-item{margin-top:8px}.recall-verdict{font-weight:800}.recall-preview{margin:18px 0}.recall-demo{max-width:100%}
+.recall-stroke-note{font-size:13px;min-height:36px}.recall-method{padding:16px;margin:16px 0}.recall-method summary,.recall-preview summary{font-weight:900;cursor:pointer}.recall-method .note{margin-top:12px}.recall-item{margin-top:8px}.recall-verdict{font-weight:800}.recall-preview{margin:18px 0}.recall-demo{max-width:100%}
 @media(max-width:360px){.study-week{gap:4px}.study-week small{font-size:9px}.recall-glyph{font-size:48px}}
 </style>
 </head>

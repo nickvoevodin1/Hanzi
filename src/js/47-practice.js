@@ -41,13 +41,10 @@ function lessonChips(host,sel,onChange){
 function viewPractice(s){
   const v=el('div','view');
   v.appendChild(el('h2','title','Повторение'));
-  const due=dueKeys().length, tough=Object.keys(State.cards).filter(k=>validKey(k)&&(cardOf(k).lapses||0)>=3);
   const rows=[
     ['brush','Три дня прописей','пиши на экране или отмечай «Прописал» в бумажной тетради',()=>go('notebook')],
     ['book','Грамматика','темы уроков 1–30 · правила с пары · '+grammarDueIds().length+' к повторению',()=>go('grammar')],
-    ['brush','Тетрадь памяти','письмо, пиньинь и перевод · три дня и повторения',()=>go('memory')],
     ['pencil','Подготовка к диктанту','уроки 18 и 19 · ключи 1–40 и 1–115 · свой набор',()=>go('dictation')],
-    ['cycleC','Повторить всё к сроку',due?due+' к сроку — слова, ключи, разборы, прописи':'к сроку ничего нет',()=>startPart('rev')],
     ['split','Разбор на ключи','как на контрольной: тип, ключ, фонетик, пиньинь, перевод',()=>go('decomp')],
     ['target','Разбери иероглиф (игра)','части, тип, фонетик, ключ',()=>{ const q=decompQueue(8); if(!q.length){ toast('Сначала выучи несколько слов'); return; } playStart(q,{title:'Разбери иероглиф',kind:'chars'}); }],
     ['brush','Прописи иероглифов',(()=>{ const ws=writeStats(); return (ws.due?'к сроку '+ws.due+' · ':'')+'порядок черт, обвести, по памяти · написано '+ws.chars; })(),()=>startWrite('chars')],
@@ -57,11 +54,10 @@ function viewPractice(s){
     ['plus','Свои предложения',State.sets.length?State.sets.length+' '+plural(State.sets.length,'набор','набора','наборов'):'добавить от преподавателя',()=>go('addsent')],
     ['pencil','Пробная контрольная','5 слов + 10 предложений, таймер',()=>go('mock')],
     ['考','Проверочные','полный цикл подготовки по урокам',()=>go('tests')],
-    ['cards','Карточки (классика)','самопроверка, 4 кнопки оценки',()=>go('cards')],
+    ['cards','Карточки','слова и ключи по урокам',()=>go('cards')],
     ['部','Ключи-справочник','214 ключей: формы, названия, примеры',()=>go('keys')],
     ['笔','Свободные прописи','иероглифы урока группы — без оценки',()=>go('draw',{chars:LESSON_CHARS[groupL()].slice(),title:'Урок '+groupL(),back:{name:'practice'}})],
   ];
-  if(tough.length) rows.push(['warn','Трудные слова',tough.length+' — 3 и больше ошибок',()=>playStart(shuffle(tough).slice(0,12),{title:'Трудные',kind:'review'})]);
   if(State.meta.reports.length) rows.push(['flag','Ошибки разбора',State.meta.reports.length+' — отправь список Claude',()=>go('reports')]);
   if(SESSION&&!SESSION.finished){ const rem=SESSION.queue.length+SESSION.again.length+(SESSION.current!=null?1:0);
     if(rem>0) rows.unshift(['play','Продолжить карточки',rem+' осталось · '+(SESSION.title||''),()=>go('session')]); }

@@ -66,7 +66,15 @@ await T('grammar-node-launch-and-one-primary-path',()=>{
   ok(doc.querySelectorAll('.course-path > .section').length===1,'separate key and word paths still visible');
   ok(/Китайский как на парах · уроки 1–30/.test(doc.querySelector('.course-path').textContent),'classroom course heading missing');
   ok(!/Ключи · все 214/.test(doc.querySelector('.course-path').textContent),'old separate radical path visible');
-  ok(doc.querySelector('.pnode.cur .nodeface .nring'),'centered node ring structure lost');
+  const levels=[...doc.querySelectorAll('.classroom-banner')];
+  ok(levels.length===6,'main path is not six levels');
+  const grammar=ev('courseClassUnits(5).flatMap(u=>u.nodes.filter(n=>n.type==="grammar").flatMap(n=>n.topicIds))');
+  ok(grammar.slice().sort().join()===ev('grammarTopics().map(t=>t.id).sort().join()'),'rules lost when grouping levels');
+  levels.at(-1).click();
+  const menus=[...doc.querySelectorAll('.course-level-menu')];
+  [...menus.at(-1).querySelectorAll('button')].find(b=>b.querySelector('b')?.textContent==='Грамматика').click();
+  ok(ev("State.route.block.join()==='26,27,28,29,30'"),'wrong grammar lesson range');
+  ok(doc.querySelectorAll('.rowlist>.row').length===ev('grammarTopics().filter(t=>t.lesson>=26).length'),'level does not show all its rules');
 });
 await T('classroom-blocks-cover-all-lessons-in-three-or-four',()=>{
   reset();

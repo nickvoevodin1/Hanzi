@@ -65,8 +65,7 @@ function recallData(k,goal,create){
 }
 function recallActiveSession(){
   if(State.route.free)return State.route.practice;
-  const state=recallState(),lesson=State.route.staged;
-  return lesson?state.staged?.[lesson]?.session:state.session;
+  return recallState().session;
 }
 function recallCurrentSession(){const ss=recallActiveSession();return ss&&!ss.finished?ss:null;}
 function recallTasks(ss){
@@ -116,15 +115,14 @@ function recallStart(mode,selected){
 }
 function recallSessionReady(){
   const ss=recallCurrentSession();if(!ss)return null;
-  if(!ss.staged&&!ss.free&&ss.date!==todayStr()){ss.finished=true;ss.stale=true;save('meta');return null;}
-  if(!ss.staged&&!ss.free&&ss.current&&recallExcluded(ss.current.k)){recallAdvance(ss);save('meta');}
+  if(!ss.free&&ss.date!==todayStr()){ss.finished=true;ss.stale=true;save('meta');return null;}
+  if(!ss.free&&ss.current&&recallExcluded(ss.current.k)){recallAdvance(ss);save('meta');}
   return ss.finished?null:ss;
 }
 function recallIntro(){const ss=recallSessionReady(),x=ss?.current;if(!x||x.skill!=='intro')return false;recallState().entries[x.k].familiar=true;ss.previous=x;ss.recent=(ss.recent||[]).concat(x.k).slice(-3);recallAdvance(ss);save('meta');render();return true;}
 function recallReveal(){const ss=recallSessionReady(),x=ss?.current;if(!x||!['py','meaning','flip'].includes(x.skill))return false;ss.revealed=true;save('meta');render();return true;}
 function recallRecord(ss,x,grade){
   if(ss.free){advanceFreeCard(ss,grade);return;}
-  if(ss.staged){stageCardRecord(ss,grade);return;}
   if(x.practice){ss.practiceQueue.splice(ss.practiceQueue.findIndex(t=>t.k===x.k&&t.skill===x.skill),1);ss.previous=x;ss.recent=ss.recent.concat(x.k).slice(-3);recallAdvance(ss);save('meta');render();return;}
   const row=recallData(x.k,ss.goals[x.k],true),e=recallState().entries[x.k],datum=row[x.skill==='flip'?'py':x.skill];
   const first=datum.tries===0;datum.tries++;ss.attempts++;if(grade>=2)ss.correct++;
@@ -148,9 +146,9 @@ function recallWriteGrade(){
   recallRecord(ss,x,x.writer.mistakes||x.writer.assisted?1:3);return true;
 }
 function recallWritingForms(k){return recallInfo(k).forms;}
-function recallWriterCurrent(ss,x,host){return host.isConnected&&recallCurrentSession()===ss&&ss.current===x&&(ss.free||ss.staged||ss.date===todayStr()&&!recallExcluded(x.k));}
+function recallWriterCurrent(ss,x,host){return host.isConnected&&recallCurrentSession()===ss&&ss.current===x&&(ss.free||ss.date===todayStr()&&!recallExcluded(x.k));}
 async function recallWriter(host,ss,x){
-  const forms=recallWritingForms(x.k);if(!forms.length){recallAdvance(ss);save('meta');render();return;}
+  const forms=recallWritingForms(x.k);if(!forms.length){if(ss.free){advanceFreeCard(ss,1);return;}recallAdvance(ss);save('meta');render();return;}
   if(x.writer?.forms&&x.writer.forms.join()!==forms.join())x.writer=null;
   x.writer=x.writer||{index:0,mistakes:0,assisted:false,completed:false,forms:forms.slice()};const w=x.writer;
   // A partial current character starts again after reload; finished characters survive.
@@ -159,14 +157,14 @@ async function recallWriter(host,ss,x){
   pad.style.width='100%';pad.style.maxWidth='360px';pad.style.height='auto';pad.style.aspectRatio='1';
   let data=null;try{if(window.HZREADY)await window.HZREADY;data=window.HZDATA?.[f]||await hwLoad(f);}catch(e){}
   if(!recallWriterCurrent(ss,x,host))return;
-  const unavailable=()=>{cap.textContent='Проверка черт сейчас недоступна. Этот знак не будет засчитан.';const retry=el('button','btn ghost','Загрузить поле ещё раз');retry.onclick=render;const later=el('button','linkbtn','Отложить знак');later.onclick=()=>{if(ss.free){advanceFreeCard(ss);return;}if(ss.staged){go('cards');return;}ss.deferred.push(x.k);recallAdvance(ss);save('meta');render();};host.append(retry,later);};
+  const unavailable=()=>{cap.textContent='Проверка черт сейчас недоступна. Этот знак не будет засчитан.';const retry=el('button','btn ghost','Загрузить поле ещё раз');retry.onclick=render;const later=el('button','linkbtn','Отложить знак');later.onclick=()=>{if(ss.free){advanceFreeCard(ss,1);return;}ss.deferred.push(x.k);recallAdvance(ss);save('meta');render();};host.append(retry,later);};
   if(!canHW()||!data?.strokes?.length||!data?.medians?.length){unavailable();return;}
   const size=pad.clientWidth||Math.min(360,(window.innerWidth||390)-64);
   cap.textContent='Пиши черты в правильном порядке и направлении.';
   try{
     const hw=HanziWriter.create(pad,f,{width:size,height:size,padding:12,showCharacter:false,showOutline:false,strokeColor:HWC.stroke,outlineColor:HWC.outline,drawingColor:HWC.draw,drawingWidth:6,highlightColor:HWC.hl,charDataLoader:(ch,ok)=>ok(data),acceptBackwardsStrokes:false,leniency:1});
     hw.quiz({showHintAfterMisses:Infinity,acceptBackwardsStrokes:false,leniency:1,highlightOnComplete:true,
-      onMistake:st=>{if(!recallWriterCurrent(ss,x,host))return;w.mistakes++;cap.textContent='Черта '+(st.strokeNum+1)+': проверь форму, порядок и направление. Затем повторим без ошибок.';save('meta');},
+      onMistake:st=>{if(!recallWriterCurrent(ss,x,host))return;w.mistakes++;cap.textContent='Черта '+(st.strokeNum+1)+': проверь форму, порядок и направление. Попробуй эту черту ещё раз.';save('meta');},
       onCorrectStroke:st=>{if(!recallWriterCurrent(ss,x,host))return;cap.textContent=st.strokesRemaining?'Верно · осталось черт: '+st.strokesRemaining:'Все черты написаны';},
       onComplete:()=>{if(!recallWriterCurrent(ss,x,host)||w.index!==index)return;w.index++;save('meta');if(w.index<forms.length){host.replaceChildren();recallWriter(host,ss,x);}else{w.completed=true;ss.revealed=true;save('meta');render();}}
     });
@@ -178,7 +176,6 @@ function recallHint(){
 }
 function recallSessionView(v){
   const raw=recallActiveSession(),ss=recallSessionReady(),back=el('button','back','‹ К карточкам');back.onclick=()=>go('cards');v.appendChild(back);
-  if(!ss&&raw?.staged){stageCardSummary(v,raw.lesson,raw.radicals);return;}
   if(!ss){
     v.appendChild(el('h1','',raw?.stale?'Начался новый день':'Порция завершена'));
     v.appendChild(el('p','note',raw?.stale?'Вчерашние ответы сохранены. Открой сегодняшнее занятие.':`Готово на сегодня: ${raw?.completed?.length||0} из ${raw?.keys?.filter(k=>!recallExcluded(k)).length||0}. Готовые слова доступны в повторении.`));
@@ -186,11 +183,10 @@ function recallSessionView(v){
     if(raw?.mode==='new'&&recallDue().length){const review=el('button','btn','Повторить изученное');review.onclick=()=>recallStart('today');v.appendChild(review);}
     const more=el('button','btn ghost','К карточкам');more.onclick=()=>go('cards');v.appendChild(more);return;
   }
-  const x=ss.current,info=recallInfo(x.k),goal=ss.staged||ss.free?{lesson:ss.lesson}:ss.goals[x.k];
+  const x=ss.current,info=recallInfo(x.k),goal=ss.free?{lesson:ss.lesson}:ss.goals[x.k];
   const word=textbookWords(goal.lesson||WORD_L[x.k]).find(w=>w.key===x.k);
   if(word)Object.assign(info,{hz:word.d||word.s,py:word.p,ru:word.ru});
-  if(ss.free)v.appendChild(el('p','eyebrow',`Урок ${ss.lesson} · ${ss.retry?'Ещё раз':((State.route.index||0)+1)+' / '+State.route.deck.length}`));
-  else if(ss.staged)v.appendChild(el('p','eyebrow',`${ss.radicals?'Ключи · урок':'Урок'} ${ss.lesson} · круг ${ss.round+1} из 2 · ${ss.index+1} / ${ss.keys.length}`));
+  if(ss.free)v.appendChild(el('p','eyebrow',`${ss.lesson?(ss.radicals?'Ключи · урок ':'Урок ')+ss.lesson:'Ключи'} · ${State.route.index+1} / ${State.route.deck.length}`));
   else{
   v.appendChild(el('p','eyebrow',(goal.phase===4?'Повторение':'Изучение')+' · '+info.label));
   const total=ss.keys.filter(k=>!recallExcluded(k)).length,completed=ss.keys.filter(k=>!recallExcluded(k)&&recallRowDone(recallData(k,ss.goals[k],false),ss.goals[k].phase)).length;
@@ -205,14 +201,14 @@ function recallSessionView(v){
     const next=el('button','btn','Начать вспоминать');next.onclick=recallIntro;card.appendChild(next);
   }else if(x.skill==='flip'){
     const faces={han:['han recall-glyph',esc(info.hz)],ru:['tr recall-answer',esc(info.ru)],py:['py recall-answer',pinyinHTML(info.py)]};
-    if(ss.free&&State.route.mixTypes)card.appendChild(el('p','kind',isRad(x.k)?'Вспомни значение':'Вспомни пиньинь и перевод'));
+    if(ss.free)card.appendChild(el('p','kind','Вспомни перевод и пиньинь'));
     card.appendChild(el('div',...faces[ss.facing]));
     if(!ss.revealed){
       const show=el('button','btn','Показать ответ');show.dataset.key='space';show.onclick=recallReveal;card.appendChild(show);
     }else{
       for(const side of ['han','py','ru'])if(side!==ss.facing)card.appendChild(el('div',...faces[side]));
       const grades=el('div','study-grades');
-      const options=ss.staged||ss.free?[[1,'Не вспомнил'],[2,'С трудом'],[3,'Вспомнил']]:[[1,'Ещё раз'],[3,'Вспомнил']];
+      const options=ss.free?[[1,'Не вспомнил'],[3,'Вспомнил']]:[[1,'Ещё раз'],[3,'Вспомнил']];
       for(const [grade,label]of options){
         const button=el('button',grade===3?'btn':'btn ghost',label);
         button.onclick=()=>recallGrade(grade);
@@ -221,34 +217,20 @@ function recallSessionView(v){
       card.appendChild(grades);
     }
   }else if(x.skill==='write'){
-    const byPinyin=ss.free&&ss.facing==='py';
-    const mixed=ss.free&&State.route.mixTypes;
-    const extra=mixed&&(byPinyin||!isRad(x.k))?(byPinyin?'перевод':'пиньинь'):'';
-    card.appendChild(el('p','kind',byPinyin?'Напиши по пиньиню':'Напиши по переводу'));
-    card.appendChild(el('h2',byPinyin?'py recall-prompt':'recall-prompt',byPinyin?pinyinHTML(info.py):esc(info.ru)));
+    card.appendChild(el('p','kind','Напиши по переводу'));
+    card.appendChild(el('h2','recall-prompt',esc(info.ru)));
     card.appendChild(el('p','note',isRad(x.k)?'Напиши ключ по памяти.':'Напиши все иероглифы слова по очереди.'));
     if(!ss.revealed){
-      if(extra){
-        const answer=el('input','search');
-        answer.placeholder=extra==='перевод'?'Запиши перевод':'Запиши пиньинь';
-        answer.setAttribute('aria-label',answer.placeholder);
-        answer.value=x.extraAnswer||'';
-        answer.oninput=()=>{x.extraAnswer=answer.value;Resume.later();};
-        card.appendChild(answer);
-      }
       const host=el('div','recall-writer');card.appendChild(host);recallWriter(host,ss,x);
       const hint=el('button','linkbtn','Не помню — показать порядок черт');
       hint.onclick=recallHint;card.appendChild(hint);
     }
     else{
       const w=x.writer,good=w?.completed&&!w.mistakes&&!w.assisted;
-      card.appendChild(el('p','recall-verdict',good?'Верно: форма, порядок и направление черт проверены.':'Это была тренировка. Позже напишем ещё раз без подсказки и ошибок.'));
-      if(!good){const model=el('div','recall-demo');card.appendChild(model);notebookStrokeDemo(model,{...info,hz:recallWritingForms(x.k)[Math.min(w?.index||0,recallWritingForms(x.k).length-1)]});}
-      if(extra){
-        if(x.extraAnswer)card.appendChild(el('p','note','Твой ответ — '+esc(x.extraAnswer)));
-        card.appendChild(el('p',byPinyin?'tr recall-answer':'py recall-answer',byPinyin?esc(info.ru):pinyinHTML(info.py)));
-      }
-      const next=el('button','btn',ss.free?'Дальше':good?'Верно · Дальше':'Повторить после других карточек');next.onclick=recallWriteGrade;card.appendChild(next);
+      card.append(el('div','han recall-glyph',esc(info.hz)),el('div','py recall-answer',pinyinHTML(info.py)));
+      card.appendChild(el('p','recall-verdict',good?'Верно. Все черты на месте и в нужном порядке.':w?.assisted?'Ответ открыт. Посмотри порядок черт.':'Слово написано. Были исправления.'));
+      if(w?.assisted){const model=el('div','recall-demo');card.appendChild(model);notebookStrokeDemo(model,info);}
+      const next=el('button','btn','Дальше');next.onclick=recallWriteGrade;card.appendChild(next);
     }
   }else{
     const datum=recallData(x.k,goal,false),need=recallGoal(goal.phase),reading=x.skill==='py';card.appendChild(el('p','kind',(x.practice?'Пауза перед повторной попыткой · ':'')+(reading?'Как читается?':'Что это значит?')));card.appendChild(el('h1','han recall-glyph',esc(info.hz)));
@@ -257,43 +239,10 @@ function recallSessionView(v){
     else{
       card.appendChild(el('div',reading?'py recall-answer':'tr recall-answer',reading?pinyinHTML(info.py):esc(info.ru)));
       if(reading){const speak=el('button','linkbtn',IC('speaker',18)+' Послушать');speak.onclick=()=>Speech.say(isRad(x.k)?info.forms[0]:info.hz,undefined,info.py);card.appendChild(speak);}
-      const grades=el('div','study-grades');for(const [g,label]of[[1,'Не вспомнил'],[2,'С трудом'],[3,'Вспомнил']]){const b=el('button','btn '+(g===3?'':'ghost'),label);b.onclick=()=>recallGrade(g);grades.appendChild(b);}card.appendChild(grades);
+      const grades=el('div','study-grades');for(const [g,label]of[[1,'Не вспомнил'],[3,'Вспомнил']]){const b=el('button','btn '+(g===3?'':'ghost'),label);b.onclick=()=>recallGrade(g);grades.appendChild(b);}card.appendChild(grades);
       card.appendChild(el('p','note','Оцени ответ, который вспомнил до открытия. Ошибка вернёт карточку после других заданий.'));
     }
   }
-  card.appendChild(studyDifficultButton(x.k));
-}
-function recallCycleBanner(){
-  const c=el('section','hero study-cycle-banner'),due=recallDue();
-  c.innerHTML='<div class="kind">Твой цикл памяти · 1 → 2 → 3 → каждый день</div><h2>Узнаю. Вспоминаю. Пишу.</h2><p class="note">1-й день: иероглиф → пиньинь и перевод. 2-й: повторение, затем письмо по переводу. 3-й: оба направления. С 4-го — всё пройденное, каждый день.</p>';
-  const counts=studyRememberedCounts();c.appendChild(el('p','study-counts',`Запомнил: <b>${counts.chars}</b> ${plural(counts.chars,'иероглиф','иероглифа','иероглифов')} · <b>${counts.keys}</b> ${plural(counts.keys,'ключ','ключа','ключей')} из 214`));
-  const line=el('div','study-week');for(const [n,label]of[[1,'Читаю'],[2,'Пишу'],[3,'Закрепляю'],[4,'Повторяю']])line.appendChild(el('span',n===1?'recall':n<4?'writing':'total',n+'<small>'+label+'</small>'));c.appendChild(line);
-  const start=el('button','btn',IC('cards',20)+' '+(due.length?'Заниматься сегодня · '+due.length:'Выбрать уроки и учить'));start.onclick=()=>go('cards');c.appendChild(start);return c;
-}
-function viewRecallCards(s){
-  const v=el('div','view study-cards-view');s.appendChild(v);if(State.route.run)return recallSessionView(v);
-  const m=recallState();v.appendChild(el('h1','','Мои карточки'));
-  v.appendChild(el('p','note','Короткие порции до 5 элементов. Сначала вспоминай сам, потом открывай ответ. Дни 2 и 3 открываются после занятия в предыдущий день; с 4-го повторяем пройденное ежедневно.'));
-  const chooser=el('details','hero recall-lesson-picker');chooser.open=!m.lessons.length;chooser.appendChild(el('summary','','Выбрать уроки · '+(m.lessons.join(', ')||'не выбраны')));
-  const choices=el('div','chips');for(let L=1;L<=NL;L++){const label=el('label','chip'),input=el('input');input.type='checkbox';input.checked=m.lessons.includes(L);input.setAttribute('aria-label','Урок '+L);input.onchange=()=>{m.lessons=[...choices.querySelectorAll('input:checked')].map(x=>+x.value);chooser.querySelector('summary').textContent='Выбрать уроки · '+(m.lessons.join(', ')||'не выбраны');save('meta');draw();};input.value=L;label.append(input,document.createTextNode(' Урок '+L));choices.appendChild(label);}chooser.appendChild(choices);
-  const unit=el('div','chips');for(const [id,title]of[['words','Слова урока'],['chars','Отдельные иероглифы']]){const b=el('button','chip'+(m.unit===id?' on':''),title);b.onclick=()=>{m.unit=id;save('meta');render();};unit.appendChild(b);}chooser.appendChild(unit);
-  const keys=el('label','setrow'),toggle=el('input');toggle.type='checkbox';toggle.checked=m.includeKeys;toggle.onchange=()=>{m.includeKeys=toggle.checked;save('meta');draw();};keys.append(toggle,document.createTextNode(' Ключи этих уроков по пособию'));chooser.appendChild(keys);v.appendChild(chooser);
-  const result=el('div');v.appendChild(result);
-  const method=el('details','hero recall-method');method.appendChild(el('summary','','Как устроено запоминание'));
-  method.appendChild(el('p','note','День 1: по три успешных вспоминания подряд отдельно для пиньиня и перевода. Дни 2–3: по два, затем написание по переводу с проверкой каждой черты. Ошибки повторяются между другими карточками, а не сразу вслед за ответом. С 4-го: ежедневный круг всего введённого — чтение, перевод и письмо. Большой список делится на порции и сохраняет остаток.'));
-  method.appendChild(el('p','note','Пиньинь ты произносишь и сверяешь сам, без обязательного ввода тонов. В новом цикле чтение тренируется и у ключей. Письмо засчитывается только при верных чертах без подсказок. Знаки, подтверждённые в проверке настроек, исключаются; простая ручная отметка без проверки не заменяет её.'));
-  method.appendChild(el('p','note','Ключи взяты из раздела А «Пособия по иероглифике»: в выписке к урокам 1–30 есть 155 пронумерованных ключей. Остальным 59 не придумываем урок — все 214 доступны в поиске, где любой ключ можно добавить в этот цикл кнопкой «Учить в карточках». Старые прописи и результаты сохранены; новые этапы засчитываются по новым ответам.'));v.appendChild(method);
-  function draw(){
-    result.replaceChildren();const due=recallOrder(recallDue()),fresh=recallFresh(),ss=recallCurrentSession();
-    if(ss&&ss.date===todayStr()){const resume=el('button','btn blue','Продолжить занятие');resume.onclick=()=>go('cards',{run:true});result.appendChild(resume);}
-    result.appendChild(el('p','note',`На сегодня: ${due.length} · новых в выбранных уроках: ${fresh.length}. Повторения включают все ранее начатые уроки.`));
-    if(due.length){const start=el('button','btn','Повторить · '+Math.min(5,due.length)+' из '+due.length);start.onclick=()=>recallStart('today');result.appendChild(start);}
-    if(fresh.length){const learn=el('button','btn '+(due.length?'ghost':''),'Учить выбранное · '+Math.min(5,fresh.length)+' из '+fresh.length);learn.style.marginTop='12px';learn.onclick=()=>recallStart('new');result.appendChild(learn);}
-    if(!due.length&&!fresh.length)result.appendChild(el('p','empty',m.lessons.length?'На сегодня всё готово или знаки исключены после проверки. Можно выбрать другой урок.':'Выбери один или несколько уроков — например, старый и новый.'));
-    const hard=due.filter(studyIsDifficult);if(hard.length){const b=el('button','linkbtn','Сложные на сегодня · '+hard.length);b.onclick=()=>recallStart('difficult');result.appendChild(b);}
-    const progress=el('div','rowlist');for(const k of due){const info=recallInfo(k),plan=recallPlan(k),row=el('button','row recall-item',`<span class="ri han">${esc(info.hz)}</span><div class="tt"><b>${esc(info.ru)}</b><small>${esc(info.label)} · ${plan.phase===4?'общее повторение':'день '+plan.phase}${studyIsDifficult(k)?' · сложный':''}</small></div>${IC('chev',18)}`);row.onclick=()=>recallStart('today',[k]);progress.appendChild(row);}result.appendChild(progress);
-    if(m.lessons.length){const preview=el('details','recall-preview');preview.appendChild(el('summary','','Что входит в выбранные уроки'));for(const L of m.lessons){const words=m.unit==='chars'?uniq(lessonWords(L).flatMap(w=>hanOf(w.s))).length:lessonWords(L).length;preview.appendChild(el('p','note',`Урок ${L}: ${words} ${m.unit==='chars'?'иероглифов':'слов'} · ключи: `+(m.includeKeys?recallLessonKeys(L).map(k=>recallInfo(k).hz+' №'+radNum(k)).join(', ')||'новых ключей в разделе А нет':'выключены')));}result.appendChild(preview);}
-  }draw();
 }
 function applyStudyUpdateV41(){
   const m=studyState();if(m.recallV41)return false;

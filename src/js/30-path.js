@@ -66,7 +66,7 @@ function courseUnits(){
 // проверяемые этапы, грамматика и истории. Знание не выводится из открытия экрана.
 const CLASS_PATH_STAGES=[
   {stage:'dialogue',title:'Читаем диалог',icon:'chatW',description:'Диалоги с озвучкой и вопросами по смыслу'},
-  {stage:'vocab',title:'Повторяем слова',icon:'cards',description:'Вспоминаем написание и пиньинь по переводу, затем сверяем'},
+  {stage:'vocab',title:'Слова уроков',icon:'cards',description:'Вспоминаем написание и пиньинь по переводу, затем сверяем'},
   {stage:'translation',title:'Переводим предложения',icon:'pencilW',description:'Перевод в обе стороны: русский и китайский'},
   {stage:'decomp',title:'Разбираем иероглифы',icon:'splitW',description:'Ключ, части и смысл иероглифов выбранных уроков'},
   {stage:'listening',title:'Слушаем и переводим',icon:'headphones',description:'Учебный трек или песня с пары: слушаем, вспоминаем смысл, сверяем'},
@@ -74,7 +74,8 @@ const CLASS_PATH_STAGES=[
   {stage:'quiz',title:'Квиз по иероглифам',icon:'target',description:'Короткая проверка иероглифов всех уроков блока'}
 ];
 function courseClassUnits(size){
-  const n=[3,4].includes(+size)?+size:State.meta.classroom&&+State.meta.classroom.blockSize===4?4:3;
+  const compact=Number(size)===5;
+  const n=[3,4,5].includes(+size)?+size:State.meta.classroom&&+State.meta.classroom.blockSize===4?4:3;
   const out=[];
   for(let first=1;first<=NL;first+=n){
     const lessons=Array.from({length:Math.min(n,NL-first+1)},(_,i)=>first+i), last=lessons[lessons.length-1];
@@ -86,11 +87,14 @@ function courseClassUnits(size){
       nodes.push({id:blockId+':'+stage.stage,type:'classroom',...stage,blockId,lessons:lessons.slice(),L:first,
         items:stage.stage==='vocab'||stage.stage==='quiz'?words.slice():stage.stage==='decomp'?chars.map(ch=>'key:'+ch):[]});
       if(stage.stage==='vocab'){
-        for(const topic of grammarTopics().filter(t=>lessons.includes(t.lesson)))nodes.push({id:blockId+':'+topic.id,type:'grammar',topicId:topic.id,title:topic.title,goal:topic.goal,icon:'book',L:topic.lesson,blockId,lessons:lessons.slice(),items:[]});
+        const topics=grammarTopics().filter(t=>lessons.includes(t.lesson));
+        if(compact)nodes.push({id:blockId+':grammar',type:'grammar',topicIds:topics.map(t=>t.id),title:'Грамматика',
+          goal:topics.length+' '+plural(topics.length,'тема','темы','тем'),icon:'book',L:first,blockId,lessons:lessons.slice(),items:[]});
+        else for(const topic of topics)nodes.push({id:blockId+':'+topic.id,type:'grammar',topicId:topic.id,title:topic.title,goal:topic.goal,icon:'book',L:topic.lesson,blockId,lessons:lessons.slice(),items:[]});
       }
     }
-    out.push({id:blockId,blockId,classroom:true,sec:'classroom',L:first,lastLesson:last,lessons,
-      title:'Занятие '+(out.length+1)+' · уроки '+first+'–'+last,
+    out.push({id:blockId,blockId,compact,classroom:true,sec:'classroom',L:first,lastLesson:last,lessons,
+      title:(compact?'Уровень ':'Занятие ')+(out.length+1)+' · уроки '+first+'–'+last,
       sub:lessons.map(L=>lessonTitle(L)).join(' · '),wordItems:words,radicals:[],items:words.slice(),nodes,color:UCOL[out.length%UCOL.length]});
   }
   return out;
@@ -116,7 +120,7 @@ function unitCrowns(u){ return crownsOf(u.items); }
 const learnNodes=u=>u.nodes.filter(n=>n.type==='learn');
 function nodeDone(n){
   if(n.type==='classroom') return typeof classroomStageDone==='function'&&classroomStageDone(n.blockId,n.stage);
-  if(n.type==='grammar') return typeof grammarTopicDone==='function'&&grammarTopicDone(n.topicId);
+  if(n.type==='grammar') return typeof grammarTopicDone==='function'&&(n.topicIds||[n.topicId]).every(grammarTopicDone);
   if(n.type==='learn'||n.type==='chars'||n.type==='write') return n.items.length>0&&n.items.every(k=>!isNew(k));
   if(n.type==='test'){ const tp=State.tp[n.tid]; return !!(tp&&tp.final); }
   return !!State.meta.nodes[n.id];
@@ -172,7 +176,8 @@ function openNode(u,n,st){
     }
     else playStart((keys?n.items:shuffle(n.items)).slice(0,8),{...base,kind:'practice'});
   }else if(n.type==='grammar'){
-    startGrammar([n.topicId],{...base,back:'path'});
+    if(n.topicIds)go('grammar',{home:true,block:n.lessons});
+    else startGrammar([n.topicId],{...base,back:'path'});
   }else if(n.type==='chars'){
     const nw=n.items.filter(isNew), due=n.items.filter(isDue);
     playStart((nw.length||due.length?due.concat(nw):shuffle(n.items)).slice(0,6),{...base,kind:'chars'});
@@ -282,7 +287,7 @@ function unitExpanded(u,i,list){
   if(u.classroom){
     const active=(State.meta.classroom||{}).activeBlockId;
     const next=list.findIndex(x=>!unitComplete(x));
-    return active?u.id===active:i===next||u.lessons.includes(groupL());
+    return list.some(x=>x.id===active)?u.id===active:i===next;
   }
   if(u.course){
     const next=list.findIndex((x,j)=>unitOpen(x,j,list)&&!unitComplete(x));
@@ -357,25 +362,22 @@ function renderBoss(host,L){
   });
 }
 function pathEl(){
-  const wrap=el('div','course-path classroom-path'), list=courseClassUnits();
+  const wrap=el('div','course-path classroom-path'), list=courseClassUnits(5);
   wrap.appendChild(el('div','section','<h3>Китайский как на парах · уроки 1–30</h3>'));
   const cs=State.meta.classroom?.session,gs=State.meta.grammar?.session;
   if(PLAY&&!PLAY.end&&playLeft()||cs&&!cs.finished||gs&&!gs.finished){const resume=el('button','btn blue',PLAY&&!PLAY.end&&playLeft()?'Продолжить урок':'Продолжить занятие');resume.onclick=()=>go(PLAY&&!PLAY.end&&playLeft()?'play':cs&&!cs.finished?'classroom':'grammar',{run:true});wrap.appendChild(resume);}
-  wrap.appendChild(el('p','note','Диалог → слова → правила → перевод → разбор иероглифов → аудирование → история → квиз. Новое сразу используется в задачах; знакомое возвращается в повторениях.'));
-  const options=el('div','chips');
-  [3,4].forEach(size=>{ const current=(State.meta.classroom||{}).blockSize===4?4:3;
-    const b=el('button','chip'+(current===size?' on':''),'По '+size+' урока'); b.setAttribute('aria-pressed',current===size?'true':'false');
-    b.onclick=()=>{ const m=State.meta.classroom||(State.meta.classroom={}); m.blockSize=size; delete m.activeBlockId; save('meta'); render(); }; options.appendChild(b);
-  }); wrap.appendChild(options);
-  let curId=null;
-  const active=(State.meta.classroom||{}).activeBlockId;
-  const target=active?list.find(u=>u.blockId===active):list.find(u=>!unitComplete(u));
-  if(target){ const next=target.nodes.find(n=>!nodeDone(n)); if(next) curId=next.id; }
+  wrap.appendChild(el('p','note','Шесть уровней по пять уроков. В каждом — грамматика, диалоги и практика.'));
   list.forEach((u,i)=>{
-    wrap.appendChild(unitBanner(u,i,list,true));
-    if(unitExpanded(u,i,list)){
-      renderNodes(wrap,u,true,curId);
-      u.lessons.forEach(L=>renderBoss(wrap,L));
+    const banner=unitBanner(u,i,list,true),expanded=unitExpanded(u,i,list);
+    banner.setAttribute('aria-expanded',String(expanded));wrap.appendChild(banner);
+    if(expanded){
+      const menu=el('div','course-level-menu');
+      for(const n of u.nodes){
+        const done=nodeDone(n),b=el('button','row',`<span class="ri">${IC(done?'check':({chatW:'chat',splitW:'split',pencilW:'pencil'}[n.icon]||n.icon),23)}</span><div class="tt"><b>${esc(n.title)}</b>${n.type==='grammar'?'<small>'+esc(n.goal)+'</small>':''}</div>${IC('chev',16)}`);
+        b.onclick=()=>openNode(u,n,'avail');menu.appendChild(b);
+      }
+      const tests=el('details','course-level-tests');tests.appendChild(el('summary','menu-trigger','Проверочные по урокам'));
+      u.lessons.forEach(L=>renderBoss(tests,L));menu.appendChild(tests);wrap.appendChild(menu);
     }
   });
   return wrap;
