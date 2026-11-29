@@ -23,7 +23,7 @@ await T('permanent cards show only the character, then translation and pinyin',(
  ok([...doc.querySelectorAll('.recall-card .study-grades button')].map(b=>b.textContent).join() ==='Не вспомнил,Вспомнил','wrong grading buttons');
  ok(!doc.querySelector('.recall-card .study-difficult'),'difficulty marker survived');
  click(/^Не вспомнил$/);
- ok(ev('State.route.index===1&&State.route.forgotten===1&&State.route.practice.current.skill==="flip"'),'failed card scheduled again or changed direction');
+ ok(ev('State.route.index===1&&State.route.forgotten===1&&State.route.practice.current.skill==="flip"'),'failed card interrupted the initial pass');
 });
 await T('translation starts verified writing and reveals the word and pinyin',async()=>{
  ev("State.meta=freshMeta();recallState().facing='ru';window.HZREADY=Promise.resolve();window.HZDATA={'参':{strokes:['M0 0'],medians:[[[0,0],[1,1]]]},'加':{strokes:['M0 0'],medians:[[[0,0],[1,1]]]}};openFreeDeck([{lesson:20,key:'参加'}],false)");
@@ -34,7 +34,10 @@ await T('translation starts verified writing and reveals the word and pinyin',as
  ok(ev("window.__hw.ch==='加'")&&!doc.querySelector('.recall-answer'),'second character was skipped');
  ev('window.__quiz.onComplete()');
  ok(doc.querySelector('.recall-glyph').textContent==='参加'&&doc.querySelector('.recall-card .py').textContent.includes('cān'),'word or pinyin not revealed');
- click(/^Дальше$/);ok(A.txt().includes('Колода пройдена')&&ev('State.route.remembered===1'),'deck did not finish');
+ click(/^Дальше$/);
+ ok(ev("State.route.round===2&&State.route.practice.current.skill==='flip'")&&doc.querySelector('.recall-glyph'),'second round did not reverse to the character');
+ click(/^Показать ответ$/);click(/^Вспомнил$/);
+ ok(A.txt().includes('Оба круга пройдены')&&ev('State.route.remembered===2'),'deck did not finish');
  ok(!ev('recallState().staged')&&ev('recallDue().length===0'),'training created a review schedule');
  ok(click(/^Начать заново$/)&&doc.querySelector('.recall-writer'),'deck is not available immediately');
 });
@@ -61,4 +64,35 @@ await T('custom direction menu, shuffle order and legacy resume',()=>{
  ev("go('cards',{run:true,staged:20})");
  ok(A.txt().includes('Начать тренировку')&&!ev('State.route.staged'),'legacy stages survived resume');
 });
-A.finish('permanent cards: complete textbook decks, two directions, handwriting and two grades');
+await T('misses return at the end of both rounds before reversing or finishing',()=>{
+ ev("State.meta=freshMeta();openFreeDeck([{lesson:1,key:'你'},{lesson:1,key:'好'}],false,'han')");
+ const grade=ok=>{click(/^Показать ответ$/);click(ok?/^Вспомнил$/:/^Не вспомнил$/);};
+ const write=(mistakes)=>ev(`Object.assign(State.route.practice,{revealed:true});State.route.practice.current.writer={completed:true,mistakes:${mistakes}};recallWriteGrade()`);
+ grade(false);
+ ok(ev("State.route.practice.current.k==='好'&&State.route.round===1"),'error jumped the queue');
+ grade(true);
+ ok(ev("State.route.practice.current.k==='你'&&State.route.round===1")&&A.txt().includes('Повтор ошибок'),'first round did not retry the mistake');
+ grade(false);grade(true);
+ ok(ev("State.route.round===2&&State.route.practice.current.k==='你'&&State.route.practice.current.skill==='write'"),'second round did not start with a full deck in reverse');
+ write(1);write(0);
+ ok(ev("State.route.round===2&&State.route.retryOrder.join()==='0'&&State.route.practice.current.k==='你'"),'writing error did not return at the end');
+ ev("Resume.save();State.route={name:'path'};Resume.restore()");
+ ok(ev("State.route.round===2&&State.route.retryOrder.join()==='0'"),'resuming lost the retry batch');
+ write(0);
+ ok(ev('State.route.round===3&&State.route.remembered===2&&State.route.forgotten===2'),'summary counted extra attempts or ended early');
+});
+await T('Android-style Back closes subviews and stays on the path',async()=>{
+ ev("go('dict')");
+ doc.querySelector('.rowlist .row:nth-child(2)').click();
+ const back=()=>new Promise((resolve,reject)=>{
+   const timeout=setTimeout(()=>reject(new Error('popstate missing')),1000);
+   A.w.addEventListener('popstate',()=>{clearTimeout(timeout);resolve();},{once:true});
+   A.w.history.back();
+ });
+ ok(ev("State.route.name==='lessons'"),'word catalogue did not open');
+ await back();ok(ev("State.route.name==='dict'"),'Back did not return to search');
+ await back();ok(ev("State.route.name==='path'"),'Back did not return to the path');
+ await back();await back();
+ ok(ev("State.route.name==='path'&&history.state.hanziBack==='active'"),'Back exited the path or lost the in-app history entry');
+});
+A.finish('permanent cards: two rounds and in-round retries, handwriting and app Back');

@@ -655,7 +655,7 @@ body.notebook-focus #app{max-width:none;padding-bottom:0}body.notebook-focus #sc
 @media(min-width:420px){.study-grades{grid-template-columns:repeat(3,1fr)}.study-grades .btn{font-size:12px;padding-left:4px;padding-right:4px}}
 
 /* Карточки и письмо по памяти */
-body.recall-writing .top,body.recall-writing .nav{display:none}body.recall-writing #app{padding-bottom:0}body.recall-writing #screen .view{animation:none}body.recall-writing .recall-card{margin-top:6px;padding:14px;gap:9px}
+body.recall-writing #screen .view{animation:none}body.recall-writing .recall-card{margin-top:6px;padding:14px;gap:9px}.recall-lesson-label{margin:4px 0 0}
 .app-menu,.recall-lesson-picker,.course-level-tests{min-width:0;border:2px solid var(--line);border-radius:16px;background:var(--bg);color:var(--title)}
 .app-menu{position:relative;max-width:100%;flex:0 1 auto}
 .menu-trigger{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 14px;min-height:48px;padding:9px 14px;font-size:14px;font-weight:900;cursor:pointer;list-style:none}
@@ -1744,6 +1744,28 @@ const TAB_OF={path:'path',play:'path',practice:'practice',cards:'cards',study:'c
 function go(name,params){
   State.route={name,...params}; if(TAB_OF[name]) State.tab=TAB_OF[name];
   closeSheet(); hideFB(); clearTimeout(playT); Speech.stop(); if(typeof stopClassListening==='function') stopClassListening(); render(); window.scrollTo(0,0);
+}
+// One same-page history entry keeps Android Back inside the installed app.
+function startAppBack(){
+  const key='hanziBack';
+  const arm=()=>{
+    if(history.state?.[key]==='active')return;
+    history.replaceState({...history.state,[key]:'base'},'');
+    history.pushState({[key]:'active'},'');
+  };
+  window.addEventListener('popstate',e=>{
+    if(e.state?.[key]!=='base')return;
+    arm();
+    if(!$('#sheet').hidden){closeSheet();return;}
+    const menu=$('#screen .app-menu[open], #screen .recall-lesson-picker[open]');
+    if(menu){menu.open=false;menu.querySelector('summary').focus({preventScroll:true});return;}
+    const back=$('#screen button.back');
+    if(back){back.click();return;}
+    if(State.route.name==='path')return;
+    const tab=TAB_OF[State.route.name];
+    go(tab&&tab!==State.route.name?tab:'path');
+  });
+  arm();
 }
 // Keep the select as the form value and use the app's menu for interaction.
 function styleSelect(select){
@@ -4056,7 +4078,7 @@ function recallWriteGrade(){
 function recallWritingForms(k){return recallInfo(k).forms;}
 function recallWriterCurrent(ss,x,host){return host.isConnected&&recallCurrentSession()===ss&&ss.current===x&&(ss.free||ss.date===todayStr()&&!recallExcluded(x.k));}
 async function recallWriter(host,ss,x){
-  const forms=recallWritingForms(x.k);if(!forms.length){if(ss.free){advanceFreeCard(ss,1);return;}recallAdvance(ss);save('meta');render();return;}
+  const forms=recallWritingForms(x.k);if(!forms.length){if(ss.free){advanceFreeCard(ss,0);return;}recallAdvance(ss);save('meta');render();return;}
   if(x.writer?.forms&&x.writer.forms.join()!==forms.join())x.writer=null;
   x.writer=x.writer||{index:0,mistakes:0,assisted:false,completed:false,forms:forms.slice()};const w=x.writer;
   // A partial current character starts again after reload; finished characters survive.
@@ -4065,7 +4087,7 @@ async function recallWriter(host,ss,x){
   pad.style.width='100%';pad.style.maxWidth='360px';pad.style.height='auto';pad.style.aspectRatio='1';
   let data=null;try{if(window.HZREADY)await window.HZREADY;data=window.HZDATA?.[f]||await hwLoad(f);}catch(e){}
   if(!recallWriterCurrent(ss,x,host))return;
-  const unavailable=()=>{cap.textContent='Проверка черт сейчас недоступна. Этот знак не будет засчитан.';const retry=el('button','btn ghost','Загрузить поле ещё раз');retry.onclick=render;const later=el('button','linkbtn','Отложить знак');later.onclick=()=>{if(ss.free){advanceFreeCard(ss,1);return;}ss.deferred.push(x.k);recallAdvance(ss);save('meta');render();};host.append(retry,later);};
+  const unavailable=()=>{cap.textContent='Проверка черт сейчас недоступна. Этот знак не будет засчитан.';const retry=el('button','btn ghost','Загрузить поле ещё раз');retry.onclick=render;const later=el('button','linkbtn',ss.free?'Пропустить карточку':'Отложить знак');later.onclick=()=>{if(ss.free){advanceFreeCard(ss,0);return;}ss.deferred.push(x.k);recallAdvance(ss);save('meta');render();};host.append(retry,later);};
   if(!canHW()||!data?.strokes?.length||!data?.medians?.length){unavailable();return;}
   const size=pad.clientWidth||Math.min(360,(window.innerWidth||390)-64);
   cap.textContent='Пиши черты в правильном порядке и направлении.';
@@ -4094,7 +4116,12 @@ function recallSessionView(v){
   const x=ss.current,info=recallInfo(x.k),goal=ss.free?{lesson:ss.lesson}:ss.goals[x.k];
   const word=textbookWords(goal.lesson||WORD_L[x.k]).find(w=>w.key===x.k);
   if(word)Object.assign(info,{hz:word.d||word.s,py:word.p,ru:word.ru});
-  if(ss.free)v.appendChild(el('p','eyebrow',`${ss.lesson?(ss.radicals?'Ключи · урок ':'Урок ')+ss.lesson:'Ключи'} · ${State.route.index+1} / ${State.route.deck.length}`));
+  if(ss.free){
+    const {round,index,retryOrder,deck}=State.route;
+    const label=ss.lesson?(ss.radicals?'Ключи · урок ':'Урок ')+ss.lesson:'Ключи';
+    v.appendChild(el('p','eyebrow',`Круг ${round} из 2 · ${retryOrder?'Повтор ошибок · ':''}${index+1} / ${(retryOrder||deck).length}`));
+    v.appendChild(el('p','note recall-lesson-label',label));
+  }
   else{
   v.appendChild(el('p','eyebrow',(goal.phase===4?'Повторение':'Изучение')+' · '+info.label));
   const total=ss.keys.filter(k=>!recallExcluded(k)).length,completed=ss.keys.filter(k=>!recallExcluded(k)&&recallRowDone(recallData(k,ss.goals[k],false),ss.goals[k].phase)).length;
@@ -4137,6 +4164,7 @@ function recallSessionView(v){
       const w=x.writer,good=w?.completed&&!w.mistakes&&!w.assisted;
       card.append(el('div','han recall-glyph',esc(info.hz)),el('div','py recall-answer',pinyinHTML(info.py)));
       card.appendChild(el('p','recall-verdict',good?'Верно. Все черты на месте и в нужном порядке.':w?.assisted?'Ответ открыт. Посмотри порядок черт.':'Слово написано. Были исправления.'));
+      if(ss.free&&!good)card.appendChild(el('p','note','Эта карточка вернётся в конце круга.'));
       if(w?.assisted){const model=el('div','recall-demo');card.appendChild(model);notebookStrokeDemo(model,info);}
       const next=el('button','btn','Дальше');next.onclick=recallWriteGrade;card.appendChild(next);
     }
@@ -4229,34 +4257,44 @@ function startFreeCards(lessons,radicals=false){
   const cards=lessons.flatMap(lesson=>deckWords(lesson,radicals).map(w=>({lesson,key:w.key})));
   openFreeDeck(cards,radicals);
 }
-function openFreeDeck(cards,radicals){
+function openFreeDeck(cards,radicals,facing=recallState().facing){
   if(!cards.length)return;
-  const state=recallState();
-  go('cards',{free:true,radicals,deck:state.mix?shuffle(cards):cards,index:0,facing:state.facing==='ru'?'ru':'han',format:2,remembered:0,forgotten:0});
+  go('cards',{free:true,radicals,deck:recallState().mix?shuffle(cards):cards,facing});
 }
 function setFreeCardTask(route){
-  const entry=route.deck[route.index];
-  if(!entry){route.practice=null;return;}
+  const position=route.retryOrder?route.retryOrder[route.index]:route.index;
+  const entry=route.deck[position];
+  if(!entry||route.round>2){route.practice=null;return;}
+  const writing=route.round===1?route.facing==='ru':route.facing==='han';
   route.practice={
-    free:true,lesson:entry.lesson,radicals:route.radicals,facing:route.facing,
-    current:{k:entry.key,skill:route.facing==='ru'?'write':'flip'},revealed:false
+    free:true,lesson:entry.lesson,radicals:route.radicals,facing:writing?'ru':'han',
+    current:{k:entry.key,skill:writing?'write':'flip'},revealed:false
   };
 }
 function advanceFreeCard(session,grade){
   const route=State.route;
   if(session!==route.practice)return;
-  if(grade===3)route.remembered++;
-  if(grade===1)route.forgotten++;
+  if(!route.retryOrder){
+    if(grade===3)route.remembered++;
+    if(grade===1)route.forgotten++;
+  }
+  if(grade===0)route.skipped++;
+  if(grade===1)route.missed.push(route.retryOrder?route.retryOrder[route.index]:route.index);
   route.index++;
+  if(route.index===(route.retryOrder||route.deck).length){
+    route.index=0;
+    route.retryOrder=route.missed.length?route.missed:null;
+    route.missed=[];
+    if(!route.retryOrder)route.round++;
+  }
   setFreeCardTask(route);
-  render();
+  render();window.scrollTo(0,0);
 }
 function prepareFreeDeck(route){
-  if(route.format!==2){
+  if(route.format!==3){
     route.deck ||= route.keys?.map(key=>({lesson:route.lesson,key}))||[];
     route.facing=route.facing==='ru'?'ru':'han';
-    route.index ||= 0;
-    Object.assign(route,{format:2,remembered:0,forgotten:0,practice:null});
+    Object.assign(route,{format:3,round:1,index:0,retryOrder:null,missed:[],remembered:0,forgotten:0,skipped:0,practice:null});
   }
   if(!route.practice)setFreeCardTask(route);
 }
@@ -4266,10 +4304,12 @@ function viewFreeCards(view){
   const back=el('button','back','‹ К карточкам');back.onclick=()=>go('cards');view.appendChild(back);
   if(!route.deck.length)return;
   const result=el('section','hero');
-  result.append(el('h1','','Колода пройдена'),
-    el('p','note',`Вспомнил · ${route.remembered}　 Не вспомнил · ${route.forgotten}`));
+  result.append(el('h1','','Оба круга пройдены'),
+    el('p','note',`С первой попытки: ${route.remembered} из ${route.deck.length*2}`));
+  if(route.forgotten)result.appendChild(el('p','note','Ошибок на первом проходе: '+route.forgotten));
+  if(route.skipped)result.appendChild(el('p','note','Пропущено из-за недоступной проверки письма: '+route.skipped));
   const again=el('button','btn','Начать заново');
-  again.onclick=()=>openFreeDeck(route.deck,route.radicals);result.appendChild(again);view.appendChild(result);
+  again.onclick=()=>openFreeDeck(route.deck,route.radicals,route.facing);result.appendChild(again);view.appendChild(result);
 }
 function recallCycleBanner(){
   const card=el('section','hero study-cycle-banner');
@@ -4285,6 +4325,7 @@ function viewRecallCards(screen){
   const selected=radicals?(state.radicalLessons??[state.radicalLesson||1]):(state.lessons.length?state.lessons:state.wordDeckSelectionSet?[]:[1]);
   const lessons=available.filter(n=>selected.includes(n));
   view.appendChild(el('h1','','Карточки'));
+  view.appendChild(el('p','note','Два круга в разных направлениях. В конце каждого круга повторишь карточки с ошибками.'));
   const decks=el('div','deck-tabs');
   for(const [isRadical,label,icon]of [[false,'Слова по урокам','books'],[true,'Ключи по урокам','split']]){
     const button=el('button','deck-tab'+(isRadical===radicals?' on':''),IC(icon,20)+'<span>'+label+'</span>');
@@ -6581,7 +6622,7 @@ const Splash={
 };
 // Обновления: проверка при запуске, при каждом возвращении в приложение и раз в 30 мин; когда новая версия
 // встала, service worker сам перезагружает окно (место в уроке сохраняет Resume на pagehide).
-const APP_VER='v52';
+const APP_VER='v53';
 function registerSW(){
   if(!('serviceWorker' in navigator)) return;
   navigator.serviceWorker.register('./service-worker.js',{updateViaCache:'none'}).then(reg=>{
@@ -6601,6 +6642,7 @@ window.APPREADY=(async function(){
   // После Resume: старый снимок не должен отменить разовую отметку пользователя.
   const writingUpdated=applyStudyUpdateV30(),curriculumUpdated=applyCoreCurriculumV35(),studyUpdated=applyStudyUpdateV40(),recallUpdated=applyStudyUpdateV41(),simpleUpdated=applyStudyUpdateV42(),wordsUpdated=applyStudyUpdateV43(),writingCardsUpdated=applyStudyUpdateV44(),facesUpdated=applyStudyUpdateV45();
   if(writingUpdated||curriculumUpdated||studyUpdated||recallUpdated||simpleUpdated||wordsUpdated||writingCardsUpdated||facesUpdated){await save('meta');render();Resume.save();}
+  startAppBack();
   Splash.hide();
 })().catch(()=>Splash.fail());
 

@@ -8,6 +8,28 @@ function go(name,params){
   State.route={name,...params}; if(TAB_OF[name]) State.tab=TAB_OF[name];
   closeSheet(); hideFB(); clearTimeout(playT); Speech.stop(); if(typeof stopClassListening==='function') stopClassListening(); render(); window.scrollTo(0,0);
 }
+// One same-page history entry keeps Android Back inside the installed app.
+function startAppBack(){
+  const key='hanziBack';
+  const arm=()=>{
+    if(history.state?.[key]==='active')return;
+    history.replaceState({...history.state,[key]:'base'},'');
+    history.pushState({[key]:'active'},'');
+  };
+  window.addEventListener('popstate',e=>{
+    if(e.state?.[key]!=='base')return;
+    arm();
+    if(!$('#sheet').hidden){closeSheet();return;}
+    const menu=$('#screen .app-menu[open], #screen .recall-lesson-picker[open]');
+    if(menu){menu.open=false;menu.querySelector('summary').focus({preventScroll:true});return;}
+    const back=$('#screen button.back');
+    if(back){back.click();return;}
+    if(State.route.name==='path')return;
+    const tab=TAB_OF[State.route.name];
+    go(tab&&tab!==State.route.name?tab:'path');
+  });
+  arm();
+}
 // Keep the select as the form value and use the app's menu for interaction.
 function styleSelect(select){
   if(select.multiple||select.size>1)return;

@@ -148,7 +148,7 @@ function recallWriteGrade(){
 function recallWritingForms(k){return recallInfo(k).forms;}
 function recallWriterCurrent(ss,x,host){return host.isConnected&&recallCurrentSession()===ss&&ss.current===x&&(ss.free||ss.date===todayStr()&&!recallExcluded(x.k));}
 async function recallWriter(host,ss,x){
-  const forms=recallWritingForms(x.k);if(!forms.length){if(ss.free){advanceFreeCard(ss,1);return;}recallAdvance(ss);save('meta');render();return;}
+  const forms=recallWritingForms(x.k);if(!forms.length){if(ss.free){advanceFreeCard(ss,0);return;}recallAdvance(ss);save('meta');render();return;}
   if(x.writer?.forms&&x.writer.forms.join()!==forms.join())x.writer=null;
   x.writer=x.writer||{index:0,mistakes:0,assisted:false,completed:false,forms:forms.slice()};const w=x.writer;
   // A partial current character starts again after reload; finished characters survive.
@@ -157,7 +157,7 @@ async function recallWriter(host,ss,x){
   pad.style.width='100%';pad.style.maxWidth='360px';pad.style.height='auto';pad.style.aspectRatio='1';
   let data=null;try{if(window.HZREADY)await window.HZREADY;data=window.HZDATA?.[f]||await hwLoad(f);}catch(e){}
   if(!recallWriterCurrent(ss,x,host))return;
-  const unavailable=()=>{cap.textContent='Проверка черт сейчас недоступна. Этот знак не будет засчитан.';const retry=el('button','btn ghost','Загрузить поле ещё раз');retry.onclick=render;const later=el('button','linkbtn','Отложить знак');later.onclick=()=>{if(ss.free){advanceFreeCard(ss,1);return;}ss.deferred.push(x.k);recallAdvance(ss);save('meta');render();};host.append(retry,later);};
+  const unavailable=()=>{cap.textContent='Проверка черт сейчас недоступна. Этот знак не будет засчитан.';const retry=el('button','btn ghost','Загрузить поле ещё раз');retry.onclick=render;const later=el('button','linkbtn',ss.free?'Пропустить карточку':'Отложить знак');later.onclick=()=>{if(ss.free){advanceFreeCard(ss,0);return;}ss.deferred.push(x.k);recallAdvance(ss);save('meta');render();};host.append(retry,later);};
   if(!canHW()||!data?.strokes?.length||!data?.medians?.length){unavailable();return;}
   const size=pad.clientWidth||Math.min(360,(window.innerWidth||390)-64);
   cap.textContent='Пиши черты в правильном порядке и направлении.';
@@ -186,7 +186,12 @@ function recallSessionView(v){
   const x=ss.current,info=recallInfo(x.k),goal=ss.free?{lesson:ss.lesson}:ss.goals[x.k];
   const word=textbookWords(goal.lesson||WORD_L[x.k]).find(w=>w.key===x.k);
   if(word)Object.assign(info,{hz:word.d||word.s,py:word.p,ru:word.ru});
-  if(ss.free)v.appendChild(el('p','eyebrow',`${ss.lesson?(ss.radicals?'Ключи · урок ':'Урок ')+ss.lesson:'Ключи'} · ${State.route.index+1} / ${State.route.deck.length}`));
+  if(ss.free){
+    const {round,index,retryOrder,deck}=State.route;
+    const label=ss.lesson?(ss.radicals?'Ключи · урок ':'Урок ')+ss.lesson:'Ключи';
+    v.appendChild(el('p','eyebrow',`Круг ${round} из 2 · ${retryOrder?'Повтор ошибок · ':''}${index+1} / ${(retryOrder||deck).length}`));
+    v.appendChild(el('p','note recall-lesson-label',label));
+  }
   else{
   v.appendChild(el('p','eyebrow',(goal.phase===4?'Повторение':'Изучение')+' · '+info.label));
   const total=ss.keys.filter(k=>!recallExcluded(k)).length,completed=ss.keys.filter(k=>!recallExcluded(k)&&recallRowDone(recallData(k,ss.goals[k],false),ss.goals[k].phase)).length;
@@ -229,6 +234,7 @@ function recallSessionView(v){
       const w=x.writer,good=w?.completed&&!w.mistakes&&!w.assisted;
       card.append(el('div','han recall-glyph',esc(info.hz)),el('div','py recall-answer',pinyinHTML(info.py)));
       card.appendChild(el('p','recall-verdict',good?'Верно. Все черты на месте и в нужном порядке.':w?.assisted?'Ответ открыт. Посмотри порядок черт.':'Слово написано. Были исправления.'));
+      if(ss.free&&!good)card.appendChild(el('p','note','Эта карточка вернётся в конце круга.'));
       if(w?.assisted){const model=el('div','recall-demo');card.appendChild(model);notebookStrokeDemo(model,info);}
       const next=el('button','btn','Дальше');next.onclick=recallWriteGrade;card.appendChild(next);
     }
