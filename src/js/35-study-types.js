@@ -70,22 +70,87 @@ function recallCycleBanner(){
   card.appendChild(el('p','note','Выбери уроки и вспоминай слова или пиши их по переводу.'));
   const open=el('button','btn','Открыть карточки');open.onclick=()=>go('cards');card.appendChild(open);return card;
 }
+const EXAM2021_WORDS=['告诉','回国','还','教','休息','喜欢','写字','跳舞','做','用','看朋友','明年','昨天','前','晚上','有时候','一定','那','岁半','星期','新','事儿','约会','教授','孩子','笔','古典音乐','现代音乐','大学','中文系','北京','俄罗斯','张'];
+function customDeckEntry(s){
+  if(!s)return null;
+  s=s.trim();
+  const w=BYK[s]||BYS[s];
+  if(w)return {key:w.key,lesson:WORD_L[w.key]||0,hz:w.d||w.s,py:w.p,ru:w.textbook?w.ru:meaning(w)};
+  if(s.startsWith('c:')&&s.length>2)return {key:s,lesson:CHAR_L[s.slice(2)]||0,hz:s.slice(2),py:charPy(s.slice(2)),ru:charRu(s.slice(2))};
+  const chars=uniq(hanOf(s));
+  if(chars.length===1)return {key:'c:'+chars[0],lesson:CHAR_L[chars[0]]||0,hz:chars[0],py:charPy(chars[0]),ru:charRu(chars[0])};
+  if(chars.length)return {key:'custom:'+s,lesson:0,hz:s,py:'',ru:''};
+  return null;
+}
+function exam2021Deck(){
+  const deck=[];for(const s of EXAM2021_WORDS){
+    if(s==='还'){deck.push(customDeckEntry('还:hái'));continue;}
+    const exact=BYS[s];
+    if(exact){deck.push(customDeckEntry(s));continue;}
+    for(const ch of uniq(hanOf(s))){const entry=customDeckEntry('c:'+ch);if(entry)deck.push(entry);}
+  }
+  return uniq(deck.map(x=>x.key)).map(key=>deck.find(x=>x.key===key)).filter(Boolean);
+}
+function addCustomDeckEntry(entry){
+  if(!entry)return;
+  const state=recallState();
+  if(!state.customDeck.some(x=>x.key===entry.key))state.customDeck.push(entry);
+  save('meta');
+}
 function viewRecallCards(screen){
   const view=el('div','view study-cards-view');screen.appendChild(view);
   if(State.route.free)return viewFreeCards(view);
-  const state=recallState(),radicals=!!state.radicalDeck;
+  const state=recallState(),custom=!!state.customDeckMode,radicals=!custom&&!!state.radicalDeck;
   const available=Array.from({length:NL},(_,i)=>i+1).filter(n=>!radicals||recallLessonKeys(n).length);
   const selected=radicals?(state.radicalLessons??[state.radicalLesson||1]):(state.lessons.length?state.lessons:state.wordDeckSelectionSet?[]:[1]);
   const lessons=available.filter(n=>selected.includes(n));
   view.appendChild(el('h1','','Карточки'));
   view.appendChild(el('p','note','Два круга в разных направлениях. В конце каждого круга повторишь карточки с ошибками.'));
   const decks=el('div','deck-tabs');
-  for(const [isRadical,label,icon]of [[false,'Слова по урокам','books'],[true,'Ключи по урокам','split']]){
-    const button=el('button','deck-tab'+(isRadical===radicals?' on':''),IC(icon,20)+'<span>'+label+'</span>');
-    button.setAttribute('aria-pressed',String(isRadical===radicals));
-    button.onclick=()=>{state.radicalDeck=isRadical;save('meta');render();};decks.appendChild(button);
+  for(const [mode,label,icon]of [['words','Слова по урокам','books'],['radicals','Ключи по урокам','split'],['custom','Мой набор','cards']]){
+    const active=mode==='custom'?custom:mode==='radicals'?radicals&&!custom:!custom&&!radicals;
+    const button=el('button','deck-tab'+(active?' on':''),IC(icon,20)+'<span>'+label+'</span>');
+    button.setAttribute('aria-pressed',String(active));
+    button.onclick=()=>{state.customDeckMode=mode==='custom';state.radicalDeck=mode==='radicals';save('meta');render();};decks.appendChild(button);
   }
   view.appendChild(decks);
+  if(custom){
+    const preset=el('button','btn','Контрольная 20–21 · добавить слова');
+    preset.onclick=()=>{for(const entry of exam2021Deck())addCustomDeckEntry(entry);render();toast('Слова контрольной добавлены в мой набор');};
+    view.appendChild(preset);
+    const lessonRow=el('div','actionrow'),lessonSelect=el('select');
+    lessonSelect.setAttribute('aria-label','Урок для добавления в набор');
+    for(let L=1;L<=NL;L++){const o=el('option','',`Урок ${L}`);o.value=String(L);lessonSelect.appendChild(o);}
+    const addLesson=el('button','btn ghost','Добавить весь урок');
+    addLesson.onclick=()=>{const L=+lessonSelect.value;if(!lessonWords(L).length){toast('В этом уроке нет основных слов');return;}let n=0;for(const w of lessonWords(L)){const entry=customDeckEntry(w.key);if(entry&&!state.customDeck.some(x=>x.key===entry.key)){state.customDeck.push(entry);n++;}}save('meta');render();toast(n?'Добавлено слов: '+n:'Урок уже добавлен');};
+    lessonRow.append(lessonSelect,addLesson);view.appendChild(lessonRow);
+    const search=el('input','search');search.placeholder='Добавить отдельное слово или иероглиф…';search.setAttribute('aria-label','Поиск слова для набора');
+    view.appendChild(search);
+    const result=el('div','rowlist');
+    const run=()=>{
+      result.innerHTML='';
+      const q=search.value.trim().toLower();
+      if(!q)return;
+      const qt=studySearchText(q);
+      const hits=WORDS.filter(w=>w.s.includes(q)||w.p.toLowerCase().includes(q)||(qt&&studySearchText(w.p).includes(qt))||w.ru?.toLowerCase().includes(q)).sort((a,b)=>a.s.length-b.s.length).slice(0,30);
+      const chars=Object.keys(CHARS).filter(ch=>ch.includes(q)||(qt&&studySearchText(charPy(ch)).includes(qt))||charRu(ch).toLowerCase().includes(q)).slice(0,12);
+      for(const w of hits){const entry=customDeckEntry(w.key);if(!entry)continue;const row=el('button','row',`<span class="ri han">${esc(entry.hz)}</span><div class="tt"><b>${esc(entry.ru)}</b><small>${pinyinHTML(entry.py)}</small></div>`);row.onclick=()=>{addCustomDeckEntry(entry);run();toast('Добавлено: '+entry.hz)};result.appendChild(row);}
+      for(const ch of chars){const entry=customDeckEntry('c:'+ch);if(!entry||hits.some(w=>w.s===ch))continue;const row=el('button','row',`<span class="ri han">${esc(ch)}</span><div class="tt"><b>${esc(charRu(ch))}</b><small>${pinyinHTML(charPy(ch))}</small></div>`);row.onclick=()=>{addCustomDeckEntry(entry);run();toast('Добавлено: '+ch)};result.appendChild(row);}
+    };
+    search.oninput=run;view.append(search,result);
+    view.appendChild(el('h2','title','Карточки в наборе'));
+    const list=el('div','rowlist');
+    if(!state.customDeck.length)list.appendChild(el('div','empty','Набор пуст'));
+    for(const entry of state.customDeck){
+      const row=el('div','row',`<span class="ri han">${esc(entry.hz)}</span><div class="tt"><b>${esc(entry.ru||'Иероглифы для повторения')}</b><small>${pinyinHTML(entry.py)}</small></div>`);
+      const remove=el('button','linkbtn','Удалить');remove.onclick=()=>{state.customDeck=state.customDeck.filter(x=>x.key!==entry.key);save('meta');render();};row.appendChild(remove);list.appendChild(row);
+    }
+    view.appendChild(list);
+    const start=el('button','btn','Начать мой набор');start.disabled=!state.customDeck.length;
+    start.onclick=()=>openFreeDeck(state.customDeck.map(x=>({...x})),false,state.facing||'han');
+    view.appendChild(start);
+    return;
+  }
   const picker=el('details','recall-lesson-picker');picker.open=!!state.lessonPickerOpen;
   picker.ontoggle=()=>{if(picker.isConnected)state.lessonPickerOpen=picker.open;};
   const summary=el('summary','menu-trigger');
