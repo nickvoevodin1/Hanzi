@@ -3,6 +3,8 @@
 const POSOBIE_KEYS=/*__LESSON_KEYS__*/;
 function recallState(){
   const m=studyState();if(!m.recall)m.recall={v:1,lessons:(m.notebookLessons||[]).slice(),unit:'words',includeKeys:true,entries:{},session:null};
+  if(!Array.isArray(m.recall.customDeck))m.recall.customDeck=[];
+  if(!Array.isArray(m.recall.customWords))m.recall.customWords=[];
   return m.recall;
 }
 function recallValid(k){return isRad(k)?!!RADS[radNum(k)-1]:k?.startsWith('c:')?!!CHAR_L[k.slice(2)]:!!WORD_L[k];}
@@ -145,7 +147,13 @@ function recallWriteGrade(){
   const ss=recallSessionReady(),x=ss?.current;if(!x||x.skill!=='write'||!ss.revealed||!x.writer?.completed)return false;
   recallRecord(ss,x,x.writer.mistakes||x.writer.assisted?1:3);return true;
 }
-function recallWritingForms(k){return recallInfo(k).forms;}
+function recallWritingForms(k){
+  if(typeof k==='string'&&k.startsWith('custom:'))return hanOf(k.slice(7));
+  const deck=State.route.free&&Array.isArray(State.route.deck)?State.route.deck:[];
+  const entry=deck.find(x=>x.key===k);
+  if(entry?.hz)return hanOf(entry.hz);
+  return recallInfo(k)?.forms||[];
+}
 function recallWriterCurrent(ss,x,host){return host.isConnected&&recallCurrentSession()===ss&&ss.current===x&&(ss.free||ss.date===todayStr()&&!recallExcluded(x.k));}
 async function recallWriter(host,ss,x){
   const forms=recallWritingForms(x.k);if(!forms.length){if(ss.free){advanceFreeCard(ss,0);return;}recallAdvance(ss);save('meta');render();return;}
@@ -183,7 +191,12 @@ function recallSessionView(v){
     if(raw?.mode==='new'&&recallDue().length){const review=el('button','btn','Повторить изученное');review.onclick=()=>recallStart('today');v.appendChild(review);}
     const more=el('button','btn ghost','К карточкам');more.onclick=()=>go('cards');v.appendChild(more);return;
   }
-  const x=ss.current,info=recallInfo(x.k),goal=ss.free?{lesson:ss.lesson}:ss.goals[x.k];
+  const x=ss.current,info=recallInfo(x.k)||{hz:'',py:'',ru:'',forms:[],label:''},goal=ss.free?{lesson:ss.lesson}:ss.goals[x.k];
+  if(ss.free){
+    const position=ss.free?State.route.retryOrder?State.route.retryOrder[State.route.index]:State.route.index:-1;
+    const custom=position>=0&&State.route.deck?.[position];
+    if(custom?.hz)Object.assign(info||{},custom);
+  }
   const word=textbookWords(goal.lesson||WORD_L[x.k]).find(w=>w.key===x.k);
   if(word)Object.assign(info,{hz:word.d||word.s,py:word.p,ru:word.ru});
   if(ss.free){
