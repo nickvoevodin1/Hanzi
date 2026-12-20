@@ -202,17 +202,19 @@ await T('all-lessons-contain-only-main-textbook-words',()=>{
  ok(!ev('studyLearnedPool().includes(window.__extra)||studyWrittenPool().includes(window.__extra)'),'old extra writing reappears in queue');
  ev('applyCoreCurriculumV35()');ok(ev('JSON.stringify(State.cards)===window.__old'),'extra-word history deleted');
 });
-await T('dedicated-exam-tab-selected-lessons-and-dictation',()=>{
- reset();ev("go('exam');examState().lessons=[];go('exam')");
+await T('exam-tabs-paste-practice-two-directions-and-development-tab',()=>{
+ reset();ev("go('exam');examState().section='practice';go('exam')");
  ok(doc.querySelector('.nav [data-nav="exam"].on'),'exam tab not active');
- for(const L of [5,18]){const input=doc.querySelector('input[aria-label="Урок '+L+'"]');input.checked=true;input.dispatchEvent(new A.w.Event('change'));}
- ok(ev("examState().lessons.join()") ==='5,18','lesson choice not saved');
- ok(click(/Тренировать диктант/),'dictation cannot start');
- ok(ev("dictationStore().active.config.lessons.join()") ==='5,18','wrong dictation scope');
- ok(ev("dictationStore().active.items.every(x=>[5,18].some(L=>LESSONS[L].o.includes(x.id)))"),'dictation includes extras');
- ev("go('exam')");ok(click(/Пробная контрольная/),'mock cannot open');
- ok(ev("MOCK.lessons.join()") ==='5,18','mock lost selected lessons');
- ev("window.__mock=mockGen([5,18])");ok(ev("window.__mock.words.every(k=>[5,18].some(L=>LESSONS[L].o.includes(k)))"),'mock includes words outside chosen lessons');
+ ok(doc.querySelector('[data-exam-zh]')&&doc.querySelector('[data-exam-ru]'),'sentence paste fields missing');
+ const zh=doc.querySelector('[data-exam-zh]'),ru=doc.querySelector('[data-exam-ru]');
+ zh.value='你好。\n我们走。';ru.value='Привет.\nМы идём.';
+ ok(ev("examPracticeParse().length")===2,'sentence pairs are not parsed in document');
+ ok(click(/Начать проверочную/),'practice cannot start');
+ ok(ev("examState().practice.round===0&&examState().practice.queue[0].direction==='zhru'"),'first round is not Chinese to Russian');
+ ok(click(/Сохранить и выйти/),'practice cannot save and exit');
+ ev("examState().section='mock';go('exam')");
+ ok(click(/Контрольная$/),'development control tab cannot open');
+ ok([...doc.querySelectorAll('#screen')].some(el=>el.textContent.includes('Раздел в разработке')),'development control message missing');
 });
 await T('search-browses-numeric-radicals-and-full-main-lesson-characters',()=>{
  reset();ev("window.__cards=JSON.stringify(State.cards);go('dict')");
