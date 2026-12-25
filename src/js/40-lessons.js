@@ -2,6 +2,17 @@
   УРОКИ
 ==================================================================*/
 function viewLessons(s){
+  if(State.route.repeatGroups){
+    const v=el('div','view'),back=el('button','back','‹ Словарь');
+    back.onclick=()=>go('dict');
+    v.append(back,el('h2','title','Тематические повторения'),el('p','note','Семь колод для повторения лексики уроков 3–18. Открой колоду, чтобы начать обучение или карточки.'));
+    const list=el('div','rowlist');
+    lessonExtras(18).forEach(x=>{
+      const count=learnedCount(x.words.map(w=>w.key)),row=el('button','row',`<div class="tt"><b>${esc(x.title)}</b><small>${x.words.length} слов</small></div><div class="cnt">${count}/${x.words.length}</div>`);
+      row.onclick=()=>go('extra',{L:18,id:x.id});list.appendChild(row);
+    });
+    v.appendChild(list);s.appendChild(v);return;
+  }
   if(State.route.radicals){
     const view=el('div','view'),back=el('button','back','‹ Поиск'),list=el('div','rowlist');
     back.onclick=()=>go('dict');
