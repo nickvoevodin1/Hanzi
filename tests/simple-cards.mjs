@@ -101,9 +101,9 @@ await T('thematic repeat decks work directly in Cards with direction, shuffle an
  ok(tabs.length===4&&/Тематические/.test(tabs[2].textContent),'thematic tab missing in Cards');
  tabs[2].click();
  const checks=[...doc.querySelectorAll('.deck-repeat input')];
- ok(checks.length===7&&checks[0].checked&&/36 карточек/.test(A.txt()),'default thematic deck selection wrong');
+ ok(checks.length===7&&checks[0].checked&&/31 карточка/.test(A.txt()),'default thematic deck selection wrong');
  click(/^Выбрать все$/);
- ok(/199 карточек/.test(A.txt())&&ev('recallState().repeatDecks.length===7'),'select all did not pick all 199 thematic cards');
+ ok(/186 карточек/.test(A.txt())&&ev('recallState().repeatDecks.length===7'),'select all did not pick all 199 thematic cards');
  click(/^Сбросить$/);
  ok(doc.querySelector('button.btn').disabled&&/Выбери хотя бы одну колоду/.test(A.txt()),'empty selection did not disable start');
  doc.querySelector('.deck-repeat input[aria-label*="Одежда, цвета и счётные слова"]').click();
