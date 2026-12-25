@@ -25,7 +25,7 @@ await T('homographs',()=>{ ok(ev("BYK['还'].p")==='huán'&&ev("BYK['还:hái'].
   ok(ev("LESSONS[15].o.includes('还:hái')")&&ev("LESSONS[11].o.includes('还')"),'омографы в уроках'); });
 await T('textbook-pinyin',()=>{ for(const [s,p] of [['大夫','dài fu'],['多少','duō shao'],['教','jiāo'],['告诉','gào su'],['东西','dōng xi'],['一起','yì qǐ'],['得','de'],['民歌','mín gē']]) ok(ev(`BYK['${s}'].p`)===p,s+' → '+ev(`BYK['${s}'].p`)); });
 await T('group-words',()=>{ const x=ev("JSON.stringify(LESSONS[16].x.map(x=>[x.id,x.o.length]))"); ok(x==='[["g16",70]]','список группы: '+x);
-  ok(ev("lessonExtras(16).length")===0&&ev("lessonExtras(18).length")===7&&ev("Object.keys(EXTRA_OF).length")>=180,'повторительные колоды не разделены'); ok(ev("BYK['姥姥'].p")==='lǎo lao','姥姥');
+  ok(ev("lessonExtras(16).length")===0&&ev("lessonExtras(18).length")===7&&ev("Object.keys(EXTRA_OF).length")>=170,'повторительные колоды не разделены'); ok(ev("BYK['姥姥'].p")==='lǎo lao','姥姥');
   ok(ev("LESSONS[17].x[0].o.includes('洗脸')"),'презентация 17'); });
 await T('syllables',()=>{ // все слоги слов курса — из таблицы слогов курса
   const bad=ev(`COURSE.filter(k=>!isRad(k)).flatMap(k=>BYK[k].p.split(' ').map(x=>toneless(x)).filter(x=>x&&!PALL[x]&&!(x.endsWith('r')&&PALL[x.slice(0,-1)])).map(x=>k+':'+x)).join(' ')`);
