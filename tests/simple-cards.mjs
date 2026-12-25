@@ -95,4 +95,28 @@ await T('Android-style Back closes subviews and stays on the path',async()=>{
  await back();await back();
  ok(ev("State.route.name==='path'&&history.state.hanziBack==='active'"),'Back exited the path or lost the in-app history entry');
 });
+await T('thematic repeat decks work directly in Cards with direction, shuffle and two rounds',()=>{
+ ev("State.meta=freshMeta();go('cards')");
+ const tabs=[...doc.querySelectorAll('.deck-tab')];
+ ok(tabs.length===4&&/Тематические/.test(tabs[2].textContent),'thematic tab missing in Cards');
+ tabs[2].click();
+ const checks=[...doc.querySelectorAll('.deck-repeat input')];
+ ok(checks.length===7&&checks[0].checked&&/36 карточек/.test(A.txt()),'default thematic deck selection wrong');
+ click(/^Выбрать все$/);
+ ok(/199 карточек/.test(A.txt())&&ev('recallState().repeatDecks.length===7'),'select all did not pick all 199 thematic cards');
+ click(/^Сбросить$/);
+ ok(doc.querySelector('button.btn').disabled&&/Выбери хотя бы одну колоду/.test(A.txt()),'empty selection did not disable start');
+ doc.querySelector('.deck-repeat input[aria-label*="Одежда, цвета и счётные слова"]').click();
+ doc.querySelector('.app-menu summary').click();
+ click(/^Начать с перевода$/);
+ doc.querySelector('.deck-switch input').click();
+ ev("window.__shuffle=shuffle;shuffle=keys=>keys.slice().reverse()");
+ click(/^Начать тренировку$/);ev("shuffle=window.__shuffle");
+ ok(ev("State.route.free&&State.route.deck.length===19&&State.route.facing==='ru'&&State.route.practice.current.skill==='write'"),'thematic deck did not start shuffled in translation-first mode');
+ ok(/Повторение 3: Одежда, цвета и счётные слова/.test(doc.querySelector('.recall-lesson-label')?.textContent||''),'thematic deck label missing in card header');
+ ok(ev("State.route.deck.find(c=>c.key==='口')?.ru==='сч. слово для членов семьи'"),'thematic deck gloss overwritten by lesson gloss');
+ ev("openFreeDeck(repeatDeckCards(['repeat5']).slice(0,1),false,'han')");
+ click(/^Показать ответ$/);click(/^Вспомнил$/);
+ ok(ev("State.route.round===2&&State.route.practice.current.skill==='write'"),'thematic deck did not advance to round 2');
+});
 A.finish('permanent cards: two rounds and in-round retries, handwriting and app Back');

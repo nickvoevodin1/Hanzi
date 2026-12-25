@@ -192,16 +192,19 @@ function recallSessionView(v){
     const more=el('button','btn ghost','К карточкам');more.onclick=()=>go('cards');v.appendChild(more);return;
   }
   const x=ss.current,info=recallInfo(x.k)||{hz:'',py:'',ru:'',forms:[],label:''},goal=ss.free?{lesson:ss.lesson}:ss.goals[x.k];
+  let custom=null;
   if(ss.free){
-    const position=ss.free?State.route.retryOrder?State.route.retryOrder[State.route.index]:State.route.index:-1;
-    const custom=position>=0&&State.route.deck?.[position];
-    if(custom?.hz)Object.assign(info||{},custom);
+    const position=State.route.retryOrder?State.route.retryOrder[State.route.index]:State.route.index;
+    custom=position>=0&&State.route.deck?.[position];
+    if(custom?.hz)Object.assign(info,custom);
   }
-  const word=textbookWords(goal.lesson||WORD_L[x.k]).find(w=>w.key===x.k);
-  if(word)Object.assign(info,{hz:word.d||word.s,py:word.p,ru:word.ru});
+  if(!custom?.hz){
+    const word=textbookWords(goal.lesson||WORD_L[x.k]).find(w=>w.key===x.k);
+    if(word)Object.assign(info,{hz:word.d||word.s,py:word.p,ru:word.ru});
+  }
   if(ss.free){
     const {round,index,retryOrder,deck}=State.route;
-    const label=ss.lesson?(ss.radicals?'Ключи · урок ':'Урок ')+ss.lesson:'Ключи';
+    const label=custom?.label||ss.label||(ss.lesson?(ss.radicals?'Ключи · урок ':'Урок ')+ss.lesson:ss.radicals?'Ключи':'Мой набор');
     v.appendChild(el('p','eyebrow',`Круг ${round} из 2 · ${retryOrder?'Повтор ошибок · ':''}${index+1} / ${(retryOrder||deck).length}`));
     v.appendChild(el('p','note recall-lesson-label',label));
   }

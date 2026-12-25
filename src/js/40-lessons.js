@@ -50,9 +50,11 @@ function viewLessons(s){
 }
 function viewExtra(s){
   const {L,id}=State.route, x=lessonExtras(L).find(e=>e.id===id); if(!x){ go('lessons'); return; }
+  const isRepeat=String(id||'').startsWith('repeat');
   const keys=x.words.map(w=>w.key), chars=[...new Set(x.words.flatMap(w=>hanOf(w.s)))];
   const v=el('div','view');
-  const back=el('button','back','‹ Уроки'); back.onclick=()=>go('lessons'); v.appendChild(back);
+  const back=el('button','back',isRepeat?'‹ Тематические повторения':'‹ Уроки');
+  back.onclick=()=>isRepeat?go('lessons',{repeatGroups:true}):go('lessons'); v.appendChild(back);
   v.appendChild(el('h2','title',esc(x.title)));
   v.appendChild(el('p','note',`${x.words.length} слов, в работе ${learnedCount(keys)} · в «Уроке дня» идут после урока ${L}.<br>${esc(x.note||'')}<br>Источник: ${esc(x.src||'')}`));
   const act=el('div','actionrow');
@@ -60,7 +62,9 @@ function viewExtra(s){
   const b2=el('button','btn ghost','笔 Прописи'); b2.onclick=()=>go('draw',{chars,title:x.title,back:{name:'extra',L,id}});
   act.appendChild(b1); act.appendChild(b2); v.appendChild(act);
   const act2=el('div','actionrow');
-  const b3=el('button','btn mini ghost',IC('cards',18)+' Карточки'); b3.onclick=()=>startSession(poolQueue(keys), 'auto', x.title, ()=>poolQueue(keys)); act2.appendChild(b3);
+  const b3=el('button','btn mini ghost',IC('cards',18)+' Карточки');
+  b3.onclick=()=>isRepeat?startRepeatCards([x.id]):startSession(poolQueue(keys), 'auto', x.title, ()=>poolQueue(keys));
+  act2.appendChild(b3);
   const b4=el('button','btn mini ghost',SPK()+' Прослушать'); b4.onclick=()=>playAll(x.words); act2.appendChild(b4); v.appendChild(act2);
   const list=el('div','rowlist'); list.style.marginTop='12px'; x.words.forEach(w=>list.appendChild(witem(w))); v.appendChild(list);
   s.appendChild(v);

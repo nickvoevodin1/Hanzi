@@ -77,9 +77,10 @@ function lessonExtras(L){
     words:(x.words||[]).map(row=>{
       const match=(WORDS.filter(w=>w.s===row.s));
       const p=(row.p||'').toLowerCase().replace(/\s/g,'');
-      return match.find(w=>(w.p||'').toLowerCase().replace(/\s/g,'')===p)
+      const base=match.find(w=>(w.p||'').toLowerCase().replace(/\s/g,'')===p)
         || (row.s==='还'&&/^hái/.test(p)&&BYK['还:hái'])
         || match[0];
+      return base?{...base,d:row.s,p:row.p||base.p,ru:row.ru||meaning(base),textbook:true}:null;
     }).filter(Boolean)
   }:({...x,words:(x.o||[]).map(k=>BYK[k]).filter(Boolean)}));
 }
