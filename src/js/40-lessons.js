@@ -48,7 +48,9 @@ function viewExtra(s){
   const b1=el('button','btn',IC('play',16)+' Учить'); b1.onclick=()=>playStart(poolQueue(keys,8),{title:x.title,kind:'learn',more:()=>poolQueue(keys,8)});
   const b2=el('button','btn ghost','笔 Прописи'); b2.onclick=()=>go('draw',{chars,title:x.title,back:{name:'extra',L,id}});
   act.appendChild(b1); act.appendChild(b2); v.appendChild(act);
-  const b3=el('button','btn mini ghost',SPK()+' Прослушать'); b3.style.marginTop='10px'; b3.onclick=()=>playAll(x.words); v.appendChild(b3);
+  const act2=el('div','actionrow');
+  const b3=el('button','btn mini ghost',IC('cards',18)+' Карточки'); b3.onclick=()=>startSession(poolQueue(keys), 'auto', x.title, ()=>poolQueue(keys)); act2.appendChild(b3);
+  const b4=el('button','btn mini ghost',SPK()+' Прослушать'); b4.onclick=()=>playAll(x.words); act2.appendChild(b4); v.appendChild(act2);
   const list=el('div','rowlist'); list.style.marginTop='12px'; x.words.forEach(w=>list.appendChild(witem(w))); v.appendChild(list);
   s.appendChild(v);
 }

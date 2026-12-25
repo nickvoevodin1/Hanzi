@@ -35,6 +35,7 @@ def main():
         "/*__DATA__*/": (DATA / "app_data.json").read_text(encoding="utf-8"),
         "/*__HANZI__*/": (DATA / "hanzi.json").read_text(encoding="utf-8"),
         "/*__LESSONS__*/": (DATA / "lessons.json").read_text(encoding="utf-8"),
+        "/*__REPEAT__*/": (DATA / "repeat_groups.json").read_text(encoding="utf-8"),
         "/*__TESTS__*/": (DATA / "tests.json").read_text(encoding="utf-8"),
         "/*__GRAMMAR__*/": json.dumps(grammar, ensure_ascii=False),
         "/*__CLASSROOM__*/": (DATA / "classroom.json").read_text(encoding="utf-8"),
