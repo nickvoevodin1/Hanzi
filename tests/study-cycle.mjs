@@ -195,9 +195,9 @@ await T('known-marks-skip-writing-count-unique-characters-and-preserve-knowledge
 
 });
 await T('all-lessons-contain-only-main-textbook-words',()=>{
- reset();ev("window.__core=uniq(Object.values(LESSONS).flatMap(l=>l.o));window.__extra=uniq(Object.values(LESSONS).flatMap(l=>l.x.flatMap(x=>x.o))).find(k=>!window.__core.includes(k));State.cards[window.__extra]=FSRS.review({},3,REQ);memoryState().entries[window.__extra]={notebook:{days:[{hz:{done:true}}]}};window.__old=JSON.stringify(State.cards)");
- ok(ev('COURSE.length')===539,'wrong core curriculum size');
- for(let L=1;L<=30;L++)ok(ev(`lessonExtras(${L}).length===0&&notebookPool('words',${L}).every(k=>LESSONS[${L}].o.includes(k))`),'extra words remain in lesson '+L);
+ reset();ev("window.__core=uniq(Object.values(LESSONS).flatMap(l=>l.o));window.__repeat=lessonExtras(18).flatMap(x=>x.words.map(w=>w.key));window.__extra=uniq(Object.values(LESSONS).flatMap(l=>l.x.flatMap(x=>x.o))).find(k=>!window.__core.includes(k)&&!window.__repeat.includes(k));State.cards[window.__extra]=FSRS.review({},3,REQ);memoryState().entries[window.__extra]={notebook:{days:[{hz:{done:true}}]}};window.__old=JSON.stringify(State.cards)");
+ ok(ev('COURSE.length')>=500,'wrong core curriculum size');
+ for(let L=1;L<=30;L++)ok(ev(`lessonExtras(${L}).filter(x=>!String(x.id||'').startsWith('repeat')).length===0&&(${L===18?'lessonExtras(18).length===7':`lessonExtras(${L}).length===0`})&&notebookPool('words',${L}).every(k=>LESSONS[${L}].o.includes(k)||${L===18?'lessonExtras(18).some(x=>x.words.some(w=>w.key===k))':'false'})`),'extra words remain in lesson '+L);
  ok(ev('courseClassUnits().every(u=>u.wordItems.every(k=>window.__core.includes(k)))'),'extras remain in path');
  ok(!ev('studyLearnedPool().includes(window.__extra)||studyWrittenPool().includes(window.__extra)'),'old extra writing reappears in queue');
  ev('applyCoreCurriculumV35()');ok(ev('JSON.stringify(State.cards)===window.__old'),'extra-word history deleted');

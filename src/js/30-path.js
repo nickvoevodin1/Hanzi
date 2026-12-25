@@ -80,7 +80,7 @@ function courseClassUnits(size){
   for(let first=1;first<=NL;first+=n){
     const lessons=Array.from({length:Math.min(n,NL-first+1)},(_,i)=>first+i), last=lessons[lessons.length-1];
     const blockId='CL'+first+'-'+last;
-    const words=uniq(lessons.flatMap(L=>lessonWords(L).concat(lessonExtras(L).flatMap(x=>x.words)).map(w=>w.key)));
+    const words=uniq(lessons.flatMap(L=>lessonWords(L).map(w=>w.key)));
     const chars=uniq(lessons.flatMap(L=>LESSON_CHARS[L]||[]));
     const nodes=[];
     for(const stage of CLASS_PATH_STAGES){

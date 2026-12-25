@@ -53,10 +53,14 @@ function studyMatches(k,q){
 function studyHasWriting(k){return !!notebookData(k,false)?.days?.some(d=>d?.hz?.done);}
 function studyLearnedPool(){
   const entries=State.meta.memory?.entries||{}, candidates=semWords().concat(KEY_ORDER.map(n=>'r:'+n),Object.keys(entries));
-  return uniq(candidates).filter(k=>notebookKey(k)&&(isRad(k)||!!WORD_L[k]||k.startsWith('c:')&&!!CHAR_L[k.slice(2)])&&(!isNew(k)&&memoryValid(k)||memoryActuallyStarted(entries[k])||!!entries[k]?.notebook?.days?.some(d=>d&&['hz','py'].some(sk=>d[sk]?.done||d[sk]?.attempts?.length||d[sk]?.currentInk?.length||d[sk]?.ink?.length))))
+  const core=new Set(COURSE), repeat=new Set(lessonExtras(18).flatMap(x=>x.words.map(w=>w.key)));
+  return uniq(candidates).filter(k=>notebookKey(k)&&(isRad(k)||core.has(k)||repeat.has(k)||k.startsWith('c:')&&!!CHAR_L[k.slice(2)])&&(!isNew(k)&&memoryValid(k)||memoryActuallyStarted(entries[k])||!!entries[k]?.notebook?.days?.some(d=>d&&['hz','py'].some(sk=>d[sk]?.done||d[sk]?.attempts?.length||d[sk]?.currentInk?.length||d[sk]?.ink?.length))))
     .sort((a,b)=>isRad(a)&&isRad(b)?radNum(a)-radNum(b):isRad(a)?1:isRad(b)?-1:(WORD_L[a]||CHAR_L[a.slice(2)]||99)-(WORD_L[b]||CHAR_L[b.slice(2)]||99));
 }
-function studyWrittenPool(){return Object.keys(State.meta.memory?.entries||{}).filter(k=>notebookKey(k)&&(isRad(k)||!!WORD_L[k]||k.startsWith('c:')&&!!CHAR_L[k.slice(2)])&&studyHasWriting(k));}
+function studyWrittenPool(){
+  const core=new Set(COURSE), repeat=new Set(lessonExtras(18).flatMap(x=>x.words.map(w=>w.key)));
+  return Object.keys(State.meta.memory?.entries||{}).filter(k=>notebookKey(k)&&(isRad(k)||core.has(k)||repeat.has(k)||k.startsWith('c:')&&!!CHAR_L[k.slice(2)])&&studyHasWriting(k));
+}
 function studyIsDifficult(k){
   const marks=State.meta.study?.difficult||{};if(marks[k])return true;
   return !isRad(k)&&hanOf(notebookInfo(k)?.hz||'').some(ch=>marks[notebookKey(ch)]||marks['c:'+ch]);

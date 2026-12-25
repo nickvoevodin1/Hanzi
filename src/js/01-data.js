@@ -4,6 +4,7 @@
 const DB_RAW = /*__DATA__*/;        // слова и иероглифы (черты, состав)
 const HZ = /*__HANZI__*/;           // разбор: HZ.c[знак]=[№ключа,форма,состав,тип,смысл,звук,рус.,пиньинь,№в др.словарях,англ.?], HZ.p[компонент]=[пиньинь,рус.]
 const LESSONS = /*__LESSONS__*/;    // уроки 1–30: t название, sub, o порядок слов, b блоки тренировки
+const REPEAT_GROUPS = /*__REPEAT__*/; // семь отдельных тематических колод повторения
 const TESTS = /*__TESTS__*/;        // настоящие проверочные / диктанты / контрольные
 const GRAMMAR = /*__GRAMMAR__*/;    // собственные объяснения и упражнения по темам уроков 1–30
 const CLASSROOM = /*__CLASSROOM__*/; // авторские учебные диалоги и аудирование по темам уроков
@@ -69,7 +70,19 @@ function textbookWords(L){
     return row?{...w,d:row[0],p:row[1],ru:row[2],textbook:true}:w;
   });
 }
-function lessonExtras(L){ return []; } // В курсе только основной материал учебника; старые данные x сохранены для совместимости.
+function lessonExtras(L){
+  const source=L===18?REPEAT_GROUPS:[];
+  return source.map(x=>L===18?{
+    ...x,
+    words:(x.words||[]).map(row=>{
+      const match=(WORDS.filter(w=>w.s===row.s));
+      const p=(row.p||'').toLowerCase().replace(/\s/g,'');
+      return match.find(w=>(w.p||'').toLowerCase().replace(/\s/g,'')===p)
+        || (row.s==='还'&&/^hái/.test(p)&&BYK['还:hái'])
+        || match[0];
+    }).filter(Boolean)
+  }:({...x,words:(x.o||[]).map(k=>BYK[k]).filter(Boolean)}));
+}
 function lessonTitle(L){ return (LESSONS[L]&&LESSONS[L].t) || ('Урок '+L); }
 
 // kondr_chars.json: KC.order — порядок изучения 214 ключей, KC.py/KC.ru — словарный пиньинь и перевод 587 знаков уроков
@@ -121,7 +134,10 @@ for(let L=1;L<=NL;L++){
     if(!(w.key in WORD_L)){ WORD_L[w.key]=L; COURSE.push(w.key); }
   };
   lessonWords(L).forEach(add);
-  lessonExtras(L).forEach(x=>x.words.forEach(w=>{ if(!(w.key in EXTRA_OF)) EXTRA_OF[w.key]=x.title; add(w); }));   // после урока — слова группы
+  lessonExtras(L).forEach(x=>x.words.forEach(w=>{
+    if(!(w.key in EXTRA_OF)) EXTRA_OF[w.key]=x.title;
+    if(!(w.key in WORD_L)) WORD_L[w.key]=L;
+  }));
 }
 // Учим по номерам Канси: 1 → 214. KC.order — старый порядок по частоте в уроках;
 // он не соответствует числовым диапазонам пути и диктантов. ID карточек r:n остаются прежними.
